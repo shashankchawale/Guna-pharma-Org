@@ -13,22 +13,16 @@ interface Slide {
 
 const slides: Slide[] = [
   {
-    id: 'hybrid',
-    image: '/hero-poster-products.jpg',
-    alt: 'Cosmetics & Medicines: Hyaluronic acid serum, revitalizing cream, Omega-3, and analgesic tablets',
-    tag: 'Featured',
-  },
-  {
-    id: 'cosmetics',
-    image: '/hero-poster-cosmetics.jpg',
-    alt: 'Luxury Cosmetics & Skincare: Advanced repair moisturizer, vitamin C glow serum, renewal cream, and SPF 50 sunscreen',
-    tag: 'Cosmetics',
-  },
-  {
     id: 'medicines',
     image: '/hero-poster-medicines.jpg',
-    alt: 'Pharmaceutical Medicines: Novaclind capsules, Vita-B complex, paracetamol oral suspension, and antibiotic blister packs',
+    alt: 'Pharmaceutical Medicines: Quality certified capsules, tablets, paracetamol suspension, and antibiotic blister packs',
     tag: 'Medicines',
+  },
+  {
+    id: 'wellness',
+    image: '/hero-poster-products.jpg',
+    alt: 'Healthcare & Wellness: Omega-3, vitamins, and healthcare essentials',
+    tag: 'Healthcare',
   },
 ];
 

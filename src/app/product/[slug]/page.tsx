@@ -7,6 +7,7 @@ import { getOrFetchServerProduct, getServerProducts } from '@/lib/server-catalog
 import { ProductCard } from '@/components/product/product-card';
 import { ProductPrice } from '@/components/product/product-price';
 import { ProductReviews } from '@/components/product/product-reviews';
+import { ProductGallery } from '@/components/product/product-gallery';
 import { AddToCart } from './purchase-actions';
 import { getAppBaseUrl, buildProductSchema, buildBreadcrumbSchema } from '@/lib/seo';
 
@@ -146,29 +147,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </nav>
 
       <div className="grid gap-8 md:grid-cols-2">
-        {/* Product Image Presentation */}
-        <div className="relative aspect-square w-full overflow-hidden rounded-3xl bg-[#F4F6F9] border border-slate-100 shadow-soft flex items-center justify-center p-6">
-          {imageUrl ? (
-            <Image
-              src={imageUrl}
-              alt={product.name}
-              fill
-              sizes="(max-width: 768px) 100vw, 50vw"
-              className="object-contain p-6"
-              priority
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <span className="text-8xl">
-              {product.category_id === 'vitamins' ? '💊' : product.category_id === 'hair-care' ? '🫧' : '🧴'}
-            </span>
-          )}
-
-          {product.discount_percent > 0 && (
-            <span className="absolute left-4 top-4 rounded-xl bg-white/95 backdrop-blur-xs px-3 py-1 text-xs font-black text-primary shadow-xs">
-              {product.discount_percent}% OFF
-            </span>
-          )}
+        {/* Product Image Presentation & Multi-Photo Gallery */}
+        <div>
+          <ProductGallery
+            images={product.images && product.images.length > 0 ? product.images : ([imageUrl].filter(Boolean) as string[])}
+            productName={product.name}
+            discountPercent={product.discount_percent}
+            category={product.category_id}
+          />
         </div>
 
         {/* Product Info */}

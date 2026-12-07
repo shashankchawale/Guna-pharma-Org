@@ -18,6 +18,9 @@ import {
   Coins,
   Truck,
   Upload,
+  Tag,
+  Percent,
+  Check,
 } from 'lucide-react';
 import { useCartStore } from '@/store/cart';
 import { useFormatPrice } from '@/store/locale';
@@ -50,9 +53,65 @@ export default function CartPage() {
   const [prescription, setPrescription] = React.useState<File | null>(null);
   const [formError, setFormError] = React.useState('');
 
+  // 10% Discount Coupon State
+  const [couponInput, setCouponInput] = React.useState('');
+  const [appliedCoupon, setAppliedCoupon] = React.useState<string | null>(null);
+  const [couponError, setCouponError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const timer = setTimeout(() => {
+      try {
+        const active = localStorage.getItem('guna_active_coupon') || localStorage.getItem('guna_discount_claimed_code');
+        if (active) {
+          setAppliedCoupon(active.toUpperCase());
+          setCouponInput(active.toUpperCase());
+        }
+      } catch {}
+    }, 0);
+
+    const handleCouponApplied = (e: any) => {
+      if (e.detail?.code) {
+        setAppliedCoupon(e.detail.code.toUpperCase());
+        setCouponInput(e.detail.code.toUpperCase());
+      }
+    };
+    window.addEventListener('guna-coupon-applied', handleCouponApplied);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('guna-coupon-applied', handleCouponApplied);
+    };
+  }, []);
+
+  const handleApplyCoupon = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setCouponError(null);
+    const clean = couponInput.trim().toUpperCase();
+    if (!clean) return;
+
+    if (clean === 'SAVE10' || clean === 'GUNA10' || clean === 'FIT10' || clean === 'WELCOME10') {
+      setAppliedCoupon(clean);
+      try {
+        localStorage.setItem('guna_active_coupon', clean);
+      } catch {}
+    } else {
+      setCouponError('Invalid coupon code. Try SAVE10 for 10% OFF.');
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponError(null);
+    try {
+      localStorage.removeItem('guna_active_coupon');
+    } catch {}
+  };
+
   const subtotal = getSubtotal();
+  const discountAmount = appliedCoupon ? Math.round(subtotal * 0.1 * 100) / 100 : 0;
   const shippingFee = subtotal >= 499 ? 0 : items.length ? 49 : 0;
-  const grandTotal = subtotal + shippingFee;
+  const grandTotal = Math.max(0, subtotal - discountAmount + shippingFee);
   const requiresPrescription = items.some((i) => i.product.requires_prescription);
 
   const handleOrderSubmit = async (e: React.FormEvent) => {
@@ -80,7 +139,7 @@ export default function CartPage() {
           payment_status: 'pending',
           payment_method: paymentMethod,
           subtotal,
-          discount_amount: 0,
+          discount_amount: discountAmount,
           shipping_amount: shippingFee,
           total_amount: grandTotal,
           shipping_address: {
@@ -125,7 +184,7 @@ export default function CartPage() {
         payment_status: 'pending',
         payment_method: paymentMethod as import('@/types').PaymentMethod,
         subtotal,
-        discount_amount: 0,
+        discount_amount: discountAmount,
         shipping_amount: shippingFee,
         tax_amount: 0,
         total_amount: grandTotal,
@@ -180,12 +239,43 @@ export default function CartPage() {
         `*Delivery Address:* ${address1}, ${city}, ${stateProv} ${zipCode}, ${country}\n\n` +
         `*Order Items:*\n${orderSummaryText}\n\n` +
         `*Subtotal:* ${formatPrice(subtotal)}\n` +
+        (discountAmount > 0 ? `*10% Discount (${appliedCoupon || 'SAVE10'}):* -${formatPrice(discountAmount)}\n` : '') +
         `*Shipping:* ${shippingFee ? formatPrice(shippingFee) : 'FREE'}\n` +
         `*Total:* ${formatPrice(grandTotal)}\n` +
         `*Payment Method:* ${paymentMethod.toUpperCase()}\n` +
         (notes ? `*Notes:* ${notes}\n` : '');
 
       const waUrl = `https://wa.me/${brandConfig.contact.whatsapp}?text=${encodeURIComponent(waMessage)}`;
+
+      // Send Resend order confirmation email asynchronously
+      if (email) {
+        fetch('/api/email/order-confirmation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderNumber: generatedId,
+            customerName: fullName,
+            customerEmail: email,
+            items: items.map((i) => ({
+              name: i.product.name,
+              quantity: i.quantity,
+              price: i.product.selling_price,
+            })),
+            subtotal,
+            shipping: shippingFee,
+            total: grandTotal,
+            shippingAddress: {
+              address1,
+              address2,
+              city,
+              state: stateProv,
+              postalCode: zipCode,
+              country,
+            },
+            paymentMethod,
+          }),
+        }).catch((emailErr) => console.warn('Resend email trigger note:', emailErr));
+      }
 
       clearCart();
       setPlaced(true);
@@ -355,12 +445,68 @@ export default function CartPage() {
                 <span>Subtotal</span>
                 <span className="font-bold text-navy">{formatPrice(subtotal)}</span>
               </div>
+
+              {discountAmount > 0 && (
+                <div className="flex justify-between items-center text-emerald-600 font-semibold bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+                  <span className="flex items-center gap-1.5 text-xs">
+                    <Percent className="h-3.5 w-3.5" /> 10% Voucher ({appliedCoupon})
+                  </span>
+                  <span className="font-bold">-{formatPrice(discountAmount)}</span>
+                </div>
+              )}
+
               <div className="flex justify-between items-center">
                 <div>
                   <span>Shipping</span>
                   <p className="text-[11px] text-gray-400">Shipping starts at {formatPrice(49)} (Free over {formatPrice(499)})</p>
                 </div>
                 <span className="font-bold text-navy">{shippingFee ? formatPrice(shippingFee) : 'Free'}</span>
+              </div>
+
+              {/* Promo code input section */}
+              <div className="pt-2 border-t border-border/60">
+                {!appliedCoupon ? (
+                  <form onSubmit={handleApplyCoupon} className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                        <input
+                          type="text"
+                          value={couponInput}
+                          onChange={(e) => setCouponInput(e.target.value)}
+                          placeholder="Coupon Code (e.g. SAVE10)"
+                          className="w-full h-9 pl-8 pr-2 rounded-lg border border-border text-xs uppercase font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="h-9 px-3 rounded-lg bg-[#005AD2] text-xs font-bold text-white hover:bg-blue-700 transition-colors cursor-pointer"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                    {couponError && (
+                      <p className="text-[11px] text-rose-600 font-medium">{couponError}</p>
+                    )}
+                    <p className="text-[10px] text-gray-400">
+                      Use code <button type="button" onClick={() => { setCouponInput('SAVE10'); setAppliedCoupon('SAVE10'); }} className="font-bold text-primary underline">SAVE10</button> to get 10% OFF
+                    </p>
+                  </form>
+                ) : (
+                  <div className="flex items-center justify-between bg-blue-50/70 border border-blue-200 rounded-xl px-3 py-2 text-xs">
+                    <div className="flex items-center gap-1.5 text-blue-900 font-bold">
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>Coupon {appliedCoupon} Applied!</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="text-[11px] font-semibold text-rose-600 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="border-t border-border/80 pt-3 flex justify-between items-center text-base">

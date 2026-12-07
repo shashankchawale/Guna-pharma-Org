@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, ClipboardCheck, FileText, Globe2, PackageCheck, ShieldCheck, Sparkles, Truck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ClipboardCheck, FileText, Globe2, PackageCheck, ShieldCheck, Truck } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { getServerProducts } from '@/lib/server-catalog';
 import { HeroSlider } from '@/components/home/hero-slider';
@@ -40,7 +40,7 @@ export default async function HomePage() {
           <div className="inline-flex max-w-full items-center gap-1.5 sm:gap-2 rounded-full bg-white/15 px-2.5 sm:px-3 py-1 border border-white/20 backdrop-blur-sm shadow-sm">
             <ShieldCheck className="h-3.5 w-3.5 text-blue-200 shrink-0" />
             <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-blue-100 whitespace-nowrap">
-              TRUSTED HEALTHCARE & COSMETICS
+              TRUSTED PHARMACEUTICAL EXPORTER
             </span>
           </div>
 
@@ -49,11 +49,7 @@ export default async function HomePage() {
             Our Priority.
           </h1>
 
-          <p className="max-w-lg text-xs sm:text-sm leading-snug sm:leading-relaxed text-blue-100">
-            Discover quality medicines, premium cosmetic products, and healthcare essentials from a trusted pharmaceutical exporter shipping worldwide.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-0.5 sm:pt-1">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
             <Link
               href="/medicines"
               prefetch={true}
@@ -71,12 +67,9 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="pt-0.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[11px] sm:text-xs text-blue-100/90 font-medium">
+          <div className="pt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[11px] sm:text-xs text-blue-100/90 font-medium">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" /> 100% Genuine Medicines
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" /> Premium Cosmetics & Skincare
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Truck className="h-3.5 w-3.5 text-blue-200 shrink-0" /> Worldwide Shipping

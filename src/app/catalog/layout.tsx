@@ -4,26 +4,25 @@ import { getAppBaseUrl, buildCollectionPageSchema, buildBreadcrumbSchema } from 
 const baseUrl = getAppBaseUrl();
 
 export const metadata: Metadata = {
-  title: 'Medicines, Beauty & Healthcare Products Catalog | GUNA PHARMA',
+  title: 'Medicines & Pharmaceutical Products Catalog | GUNA PHARMA',
   description:
-    'Explore our catalog of certified prescription medicines, luxury beauty cosmetics, pain relief balms, derma skincare, and wellness essentials shipped worldwide.',
+    'Explore our catalog of certified prescription medicines, therapeutic categories, and healthcare essentials shipped worldwide.',
   keywords: [
     'online pharmacy catalog',
     'buy medicines online',
-    'luxury cosmetics',
-    'pain relief balms',
-    'fever cold medicines',
-    'clinical skincare',
-    'wellness vitamins',
+    'pharmaceutical medicines',
+    'pain relief medicines',
+    'antibiotics',
+    'weight loss medicines',
     'guna pharma catalog',
   ],
   alternates: {
     canonical: `${baseUrl}/catalog`,
   },
   openGraph: {
-    title: 'Medicines, Beauty & Healthcare Products Catalog | GUNA PHARMA',
+    title: 'Medicines & Pharmaceutical Products Catalog | GUNA PHARMA',
     description:
-      'Certified authentic medicines, premium cosmetics, pain & fever therapeutics, and wellness products with worldwide delivery.',
+      'Certified authentic medicines, therapeutic categories, and healthcare products with worldwide delivery.',
     url: `${baseUrl}/catalog`,
     type: 'website',
     siteName: 'GUNA PHARMA',
@@ -32,15 +31,15 @@ export const metadata: Metadata = {
         url: `${baseUrl}/og-image.jpg`,
         width: 1200,
         height: 630,
-        alt: 'GUNA PHARMA - Medicines, Beauty & Healthcare Catalog',
+        alt: 'GUNA PHARMA - Medicines & Pharmaceutical Catalog',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Medicines, Beauty & Healthcare Products Catalog | GUNA PHARMA',
+    title: 'Medicines & Pharmaceutical Products Catalog | GUNA PHARMA',
     description:
-      'Explore certified prescription medicines, luxury beauty cosmetics, and clinical wellness essentials.',
+      'Explore certified prescription medicines and clinical healthcare essentials.',
     images: [`${baseUrl}/og-image.jpg`],
   },
 };
@@ -51,9 +50,9 @@ export default function CatalogLayout({
   children: React.ReactNode;
 }) {
   const collectionSchema = buildCollectionPageSchema({
-    title: 'Medicines, Beauty & Healthcare Catalog',
+    title: 'Medicines & Pharmaceutical Catalog',
     description:
-      'Complete catalog of certified prescription medicines, luxury cosmetics, pain relief balms, skincare, and wellness essentials.',
+      'Complete catalog of certified prescription medicines and healthcare essentials.',
     url: `${baseUrl}/catalog`,
     items: [
       {

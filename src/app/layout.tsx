@@ -7,6 +7,7 @@ import { CartDrawer } from '@/components/cart/cart-drawer';
 import { Toaster } from '@/components/ui/toaster';
 import { CookieConsent } from '@/components/common/cookie-consent';
 import { WhatsAppButton } from '@/components/common/whatsapp-button';
+import { DiscountPopup } from '@/components/common/discount-popup';
 import { ScrollToTop } from '@/components/common/scroll-to-top';
 import { NavigationProgressBar } from '@/components/common/navigation-progress';
 import { Suspense } from 'react';
@@ -17,11 +18,11 @@ const appBaseUrl = getAppBaseUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(appBaseUrl),
   title: {
-    default: 'GUNA PHARMA - Global Healthcare, Medicines & Luxury Cosmetics',
+    default: 'GUNA PHARMA - Global Healthcare & Certified Medicines',
     template: '%s | GUNA PHARMA',
   },
-  description: 'Trusted exporter of authentic prescription medicines, wellness essentials, and luxury cosmetic skincare shipping worldwide. 100% genuine guaranteed.',
-  keywords: ['skincare', 'cosmetics', 'medicines', 'wellness', 'vitamins', 'supplements', 'pharmacy', 'online pharmacy', 'pharmaceutical exporter'],
+  description: 'Trusted exporter of authentic prescription medicines and healthcare essentials shipping worldwide. 100% genuine guaranteed.',
+  keywords: ['medicines', 'pharmaceuticals', 'wellness', 'vitamins', 'supplements', 'pharmacy', 'online pharmacy', 'pharmaceutical exporter'],
   authors: [{ name: 'GUNA PHARMA' }],
   creator: 'GUNA PHARMA',
   publisher: 'GUNA PHARMA',
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
     url: appBaseUrl,
     siteName: 'GUNA PHARMA',
     title: 'GUNA PHARMA - Your Health. Our Priority.',
-    description: 'Trusted exporter of authentic prescription medicines, wellness essentials, and luxury cosmetic skincare shipping worldwide. 100% genuine guaranteed.',
+    description: 'Trusted exporter of authentic prescription medicines and healthcare essentials shipping worldwide. 100% genuine guaranteed.',
     images: [
       {
         url: `${appBaseUrl}/og-image.jpg`,
@@ -49,8 +50,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'GUNA PHARMA - Global Healthcare, Medicines & Luxury Cosmetics',
-    description: 'Discover quality medicines, premium cosmetics, and wellness essentials shipped worldwide.',
+    title: 'GUNA PHARMA - Global Healthcare & Certified Medicines',
+    description: 'Discover quality medicines and healthcare essentials shipped worldwide.',
     images: [`${appBaseUrl}/og-image.jpg`],
   },
   icons: {
@@ -93,7 +94,7 @@ export default function RootLayout({
               logo: 'https://gunapharma.com/logo.png',
               image: 'https://gunapharma.com/og-image.jpg',
               description:
-                'Trusted exporter of authentic prescription medicines, wellness essentials, and luxury cosmetic skincare shipping worldwide. 100% genuine guaranteed.',
+                'Trusted exporter of authentic prescription medicines and healthcare essentials shipping worldwide. 100% genuine guaranteed.',
               currenciesAccepted: 'USD, EUR, GBP, AED, SAR',
               priceRange: '$$',
             }),
@@ -112,6 +113,7 @@ export default function RootLayout({
         <ScrollToTop />
         <CookieConsent />
         <WhatsAppButton />
+        <DiscountPopup />
         <Toaster />
       </body>
     </html>

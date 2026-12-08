@@ -504,19 +504,28 @@ export default function AdminDashboardPage() {
             const ctx = canvas.getContext('2d');
             if (ctx) {
               ctx.drawImage(img, 0, 0, width, height);
-              const compressed = canvas.toDataURL('image/jpeg', 0.82);
-              setFormImageUrl(compressed);
-              setFormImages((prev) => (prev.includes(compressed) ? prev : [...prev, compressed]));
+              const compressed = canvas.toDataURL('image/jpeg', 0.78);
+              setFormImages((prev) => {
+                const next = prev.includes(compressed) ? prev : [...prev, compressed];
+                setFormImageUrl(next[0] || compressed);
+                return next;
+              });
               showToast(successMsg);
             } else {
-              setFormImageUrl(result);
-              setFormImages((prev) => (prev.includes(result) ? prev : [...prev, result]));
+              setFormImages((prev) => {
+                const next = prev.includes(result) ? prev : [...prev, result];
+                setFormImageUrl(next[0] || result);
+                return next;
+              });
               showToast(successMsg);
             }
           };
           img.onerror = () => {
-            setFormImageUrl(result);
-            setFormImages((prev) => (prev.includes(result) ? prev : [...prev, result]));
+            setFormImages((prev) => {
+              const next = prev.includes(result) ? prev : [...prev, result];
+              setFormImageUrl(next[0] || result);
+              return next;
+            });
             showToast(successMsg);
           };
           img.src = result;
@@ -530,10 +539,31 @@ export default function AdminDashboardPage() {
     [showToast]
   );
 
+  const addImageUrlToGallery = React.useCallback((url: string, msg = 'Photo added to gallery!') => {
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    setFormImages((prev) => {
+      const next = prev.includes(trimmed) ? prev : [...prev, trimmed];
+      setFormImageUrl(next[0] || trimmed);
+      return next;
+    });
+    showToast(msg);
+  }, [showToast]);
+
   const handleImageFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    processImageBlob(file, 'Product photo uploaded from device!');
+    const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
+    if (files.length === 0) return;
+    files.forEach((file, idx) => {
+      processImageBlob(
+        file,
+        files.length > 1
+          ? `${files.length} product photos uploaded to gallery!`
+          : idx === 0
+          ? 'Product photo added to gallery!'
+          : 'Product photo added!'
+      );
+    });
+    e.target.value = '';
   };
 
   const handlePasteFromClipboard = React.useCallback(async () => {
@@ -545,7 +575,7 @@ export default function AdminDashboardPage() {
           const imageType = item.types.find((type) => type.startsWith('image/'));
           if (imageType) {
             const blob = await item.getType(imageType);
-            processImageBlob(blob, 'Google image pasted into product photo!');
+            processImageBlob(blob, 'Google image pasted into gallery!');
             return;
           }
         }
@@ -564,8 +594,7 @@ export default function AdminDashboardPage() {
           trimmed.startsWith('https://') ||
           trimmed.startsWith('data:image')
         ) {
-          setFormImageUrl(trimmed);
-          showToast('Image URL pasted into product photo!');
+          addImageUrlToGallery(trimmed, 'Image URL pasted into gallery!');
           return;
         }
       }
@@ -573,18 +602,25 @@ export default function AdminDashboardPage() {
 
     // 3. User guidance toast
     showToast('Tip: Copy any image on Google (Right-click > "Copy image"), then click Paste or press Ctrl + V!');
-  }, [processImageBlob, showToast]);
+  }, [processImageBlob, addImageUrlToGallery, showToast]);
 
   const handlePhotoDrop = React.useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
       e.stopPropagation();
 
-      // Check dropped file
+      // Check dropped files (supports dropping multiple files at once)
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        const file = e.dataTransfer.files[0];
-        if (file.type.startsWith('image/')) {
-          processImageBlob(file, 'Dropped image loaded & optimized!');
+        const imageFiles = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/'));
+        if (imageFiles.length > 0) {
+          imageFiles.forEach((file) => {
+            processImageBlob(
+              file,
+              imageFiles.length > 1
+                ? `${imageFiles.length} dropped images added to gallery!`
+                : 'Dropped image added to gallery!'
+            );
+          });
           return;
         }
       }
@@ -594,8 +630,7 @@ export default function AdminDashboardPage() {
       if (html) {
         const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
         if (match && match[1]) {
-          setFormImageUrl(match[1]);
-          showToast('Dropped Google image loaded!');
+          addImageUrlToGallery(match[1], 'Dropped Google image added to gallery!');
           return;
         }
       }
@@ -606,11 +641,10 @@ export default function AdminDashboardPage() {
         text &&
         (text.startsWith('http://') || text.startsWith('https://') || text.startsWith('data:image'))
       ) {
-        setFormImageUrl(text.trim());
-        showToast('Dropped image URL loaded!');
+        addImageUrlToGallery(text.trim(), 'Dropped image URL added to gallery!');
       }
     },
-    [processImageBlob, showToast]
+    [processImageBlob, addImageUrlToGallery]
   );
 
   // Global window paste listener when Add or Edit modal is open
@@ -626,7 +660,7 @@ export default function AdminDashboardPage() {
             const file = items[i].getAsFile();
             if (file) {
               e.preventDefault();
-              processImageBlob(file, 'Google image pasted into product photo!');
+              processImageBlob(file, 'Google image pasted into gallery!');
               return;
             }
           }
@@ -644,8 +678,7 @@ export default function AdminDashboardPage() {
           const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
           if (match && match[1]) {
             e.preventDefault();
-            setFormImageUrl(match[1]);
-            showToast('Google image pasted into product photo!');
+            addImageUrlToGallery(match[1], 'Google image pasted into gallery!');
             return;
           }
         }
@@ -657,8 +690,7 @@ export default function AdminDashboardPage() {
         ) {
           if (!isTextInput) {
             e.preventDefault();
-            setFormImageUrl(text);
-            showToast('Image link pasted into product photo!');
+            addImageUrlToGallery(text, 'Image link pasted into gallery!');
           }
         }
       }
@@ -666,7 +698,7 @@ export default function AdminDashboardPage() {
 
     window.addEventListener('paste', handleWindowPaste);
     return () => window.removeEventListener('paste', handleWindowPaste);
-  }, [isAddModalOpen, isEditModalOpen, processImageBlob, showToast]);
+  }, [isAddModalOpen, isEditModalOpen, processImageBlob, addImageUrlToGallery]);
 
   const checkSupabaseStatus = React.useCallback(async (showNotification = false) => {
     setIsVerifyingSupabase(true);
@@ -1049,7 +1081,9 @@ export default function AdminDashboardPage() {
     const baseSlug = formName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || generateNewProductId();
     const slugExists = productList.some((p) => (p.slug || '').toLowerCase() === baseSlug);
     const slug = slugExists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
-    const finalImagesList = formImages.filter((img) => img.trim().length > 0);
+    const pendingUrl = newPhotoInput.trim();
+    const rawList = pendingUrl && !formImages.includes(pendingUrl) ? [...formImages, pendingUrl] : formImages;
+    const finalImagesList = rawList.filter((img) => img.trim().length > 0);
     const primaryImage = finalImagesList[0] || formImageUrl.trim() || 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop&q=80';
     const allImages = finalImagesList.length > 0 ? finalImagesList : [primaryImage];
     const calculatedDiscount = mrpNum > 0 && priceNum < mrpNum ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
@@ -1094,6 +1128,7 @@ export default function AdminDashboardPage() {
     setIsAddModalOpen(false);
     setFormName('');
     setFormImages([]);
+    setNewPhotoInput('');
 
     storeAddProduct(newProduct)
       .then((resData) => {
@@ -1137,7 +1172,9 @@ export default function AdminDashboardPage() {
 
     const mrpNum = Number(formMrp) || editingProduct.mrp;
     const priceNum = Number(formSellingPrice) || editingProduct.selling_price;
-    const finalImagesList = formImages.filter((img) => img.trim().length > 0);
+    const pendingUrl = newPhotoInput.trim();
+    const rawList = pendingUrl && !formImages.includes(pendingUrl) ? [...formImages, pendingUrl] : formImages;
+    const finalImagesList = rawList.filter((img) => img.trim().length > 0);
     const primaryImage = finalImagesList[0] || formImageUrl.trim() || editingProduct.thumbnail_url || editingProduct.image_url || editingProduct.images?.[0] || 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop&q=80';
     const allImages = finalImagesList.length > 0 ? finalImagesList : [primaryImage];
     const calculatedDiscount = mrpNum > 0 && priceNum < mrpNum ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
@@ -1171,6 +1208,7 @@ export default function AdminDashboardPage() {
     setIsEditModalOpen(false);
     setEditingProduct(null);
     setFormImages([]);
+    setNewPhotoInput('');
 
     storeUpdateProduct(updatedProduct)
       .then((resData) => {
@@ -2695,55 +2733,69 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
 
-                {/* Multiple Photos Thumbnail Strip */}
-                {formImages.length > 0 && (
-                  <div className="space-y-1.5 bg-white p-2.5 rounded-xl border border-blue-200">
-                    <div className="flex items-center justify-between text-[10.5px]">
-                      <span className="font-extrabold text-navy flex items-center gap-1">
-                        <Camera className="h-3 w-3 text-primary" />
-                        <span>Gallery Photos ({formImages.length})</span>
-                      </span>
-                      <span className="text-gray-400">Click photo to set Primary thumbnail</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {formImages.map((imgUrl, idx) => (
-                        <div
-                          key={`${imgUrl}-${idx}`}
-                          className={`relative group/thumb h-16 w-16 rounded-xl overflow-hidden border-2 bg-slate-50 flex items-center justify-center p-0.5 transition-all ${
-                            idx === 0 ? 'border-primary ring-2 ring-primary/20' : 'border-slate-200'
-                          }`}
-                        >
-                          <img
-                            src={imgUrl}
-                            alt={`Medicine photo ${idx + 1}`}
-                            className="h-full w-full object-contain"
-                          />
-                          {idx === 0 ? (
-                            <span className="absolute top-0.5 left-0.5 bg-primary text-white text-[8px] font-bold px-1 rounded shadow-xs">
-                              Primary
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleSetPrimaryPhoto(idx)}
-                              className="absolute inset-0 bg-navy/70 text-white text-[9px] font-bold opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center text-center p-1 transition-opacity cursor-pointer"
-                            >
-                              Set Primary
-                            </button>
-                          )}
+                {/* Multiple Photos Thumbnail Strip (Always visible so multi-photo upload is obvious) */}
+                <div className="space-y-1.5 bg-white p-2.5 rounded-xl border border-blue-200">
+                  <div className="flex items-center justify-between text-[10.5px]">
+                    <span className="font-extrabold text-navy flex items-center gap-1">
+                      <Camera className="h-3 w-3 text-primary" />
+                      <span>Gallery Photos ({formImages.length})</span>
+                    </span>
+                    <span className="text-gray-400">
+                      {formImages.length > 1 ? 'Click any photo to set Primary' : 'Add multiple photos below'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {formImages.map((imgUrl, idx) => (
+                      <div
+                        key={`${imgUrl}-${idx}`}
+                        className={`relative group/thumb h-16 w-16 rounded-xl overflow-hidden border-2 bg-slate-50 flex items-center justify-center p-0.5 transition-all ${
+                          idx === 0 ? 'border-primary ring-2 ring-primary/20' : 'border-slate-200'
+                        }`}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`Medicine photo ${idx + 1}`}
+                          className="h-full w-full object-contain"
+                        />
+                        {idx === 0 ? (
+                          <span className="absolute top-0.5 left-0.5 bg-primary text-white text-[8px] font-bold px-1 rounded shadow-xs">
+                            Primary
+                          </span>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => handleRemovePhoto(idx)}
-                            className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full p-0.5 opacity-0 group-hover/thumb:opacity-100 transition-opacity cursor-pointer shadow-xs"
-                            title="Remove photo"
+                            onClick={() => handleSetPrimaryPhoto(idx)}
+                            className="absolute inset-0 bg-navy/70 text-white text-[9px] font-bold opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center text-center p-1 transition-opacity cursor-pointer"
                           >
-                            <X className="h-3 w-3" />
+                            Set Primary
                           </button>
-                        </div>
-                      ))}
-                    </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePhoto(idx)}
+                          className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full p-0.5 opacity-0 group-hover/thumb:opacity-100 transition-opacity cursor-pointer shadow-xs"
+                          title="Remove photo"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                    <label
+                      className="h-16 w-16 rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/50 hover:bg-blue-100/70 hover:border-primary flex flex-col items-center justify-center gap-0.5 text-primary cursor-pointer transition-colors"
+                      title="Select one or multiple photos to add"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span className="text-[9px] font-bold">Add</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleImageFileUpload}
+                        className="hidden"
+                      />
+                    </label>
                   </div>
-                )}
+                </div>
 
                 <div className="flex items-start gap-3">
                   {/* Live Primary Preview Box */}
@@ -2772,19 +2824,28 @@ export default function AdminDashboardPage() {
                         <input
                           type="url"
                           data-image-url-input="true"
-                          value={formImageUrl}
-                          onChange={(e) => setFormImageUrl(e.target.value)}
-                          placeholder="Paste image URL (Google, distributor, etc.)"
+                          value={newPhotoInput}
+                          onChange={(e) => setNewPhotoInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              if (newPhotoInput.trim()) {
+                                addImageUrlToGallery(newPhotoInput);
+                                setNewPhotoInput('');
+                              }
+                            }
+                          }}
+                          placeholder="Paste image URL & click + Add (repeat for more)"
                           className="w-full h-8 pl-8 pr-2 rounded-lg border border-border bg-white text-[11px] text-navy focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       </div>
                       <button
                         type="button"
                         onClick={() => {
-                          const trimmed = formImageUrl.trim();
-                          if (trimmed) {
-                            setFormImages((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
-                            showToast('Photo added to gallery!');
+                          const targetUrl = newPhotoInput.trim() || formImageUrl.trim();
+                          if (targetUrl) {
+                            addImageUrlToGallery(targetUrl);
+                            setNewPhotoInput('');
                           }
                         }}
                         className="h-8 px-2.5 rounded-lg bg-primary text-white text-[10.5px] font-bold hover:bg-primary-hover transition-colors shrink-0 cursor-pointer"
@@ -2808,10 +2869,11 @@ export default function AdminDashboardPage() {
 
                       <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-white text-[11px] font-bold text-navy hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors">
                         <Upload className="h-3.5 w-3.5 text-primary" />
-                        <span>Upload photo</span>
+                        <span>Upload photos (Multi)</span>
                         <input
                           type="file"
                           accept="image/*"
+                          multiple
                           onChange={handleImageFileUpload}
                           className="hidden"
                         />
@@ -3019,55 +3081,69 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
 
-                {/* Multiple Photos Thumbnail Strip */}
-                {formImages.length > 0 && (
-                  <div className="space-y-1.5 bg-white p-2.5 rounded-xl border border-blue-200">
-                    <div className="flex items-center justify-between text-[10.5px]">
-                      <span className="font-extrabold text-navy flex items-center gap-1">
-                        <Camera className="h-3 w-3 text-primary" />
-                        <span>Gallery Photos ({formImages.length})</span>
-                      </span>
-                      <span className="text-gray-400">Click photo to set Primary thumbnail</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {formImages.map((imgUrl, idx) => (
-                        <div
-                          key={`${imgUrl}-${idx}`}
-                          className={`relative group/thumb h-16 w-16 rounded-xl overflow-hidden border-2 bg-slate-50 flex items-center justify-center p-0.5 transition-all ${
-                            idx === 0 ? 'border-primary ring-2 ring-primary/20' : 'border-slate-200'
-                          }`}
-                        >
-                          <img
-                            src={imgUrl}
-                            alt={`Medicine photo ${idx + 1}`}
-                            className="h-full w-full object-contain"
-                          />
-                          {idx === 0 ? (
-                            <span className="absolute top-0.5 left-0.5 bg-primary text-white text-[8px] font-bold px-1 rounded shadow-xs">
-                              Primary
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleSetPrimaryPhoto(idx)}
-                              className="absolute inset-0 bg-navy/70 text-white text-[9px] font-bold opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center text-center p-1 transition-opacity cursor-pointer"
-                            >
-                              Set Primary
-                            </button>
-                          )}
+                {/* Multiple Photos Thumbnail Strip (Always visible so multi-photo upload is obvious) */}
+                <div className="space-y-1.5 bg-white p-2.5 rounded-xl border border-blue-200">
+                  <div className="flex items-center justify-between text-[10.5px]">
+                    <span className="font-extrabold text-navy flex items-center gap-1">
+                      <Camera className="h-3 w-3 text-primary" />
+                      <span>Gallery Photos ({formImages.length})</span>
+                    </span>
+                    <span className="text-gray-400">
+                      {formImages.length > 1 ? 'Click any photo to set Primary' : 'Add multiple photos below'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {formImages.map((imgUrl, idx) => (
+                      <div
+                        key={`${imgUrl}-${idx}`}
+                        className={`relative group/thumb h-16 w-16 rounded-xl overflow-hidden border-2 bg-slate-50 flex items-center justify-center p-0.5 transition-all ${
+                          idx === 0 ? 'border-primary ring-2 ring-primary/20' : 'border-slate-200'
+                        }`}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`Medicine photo ${idx + 1}`}
+                          className="h-full w-full object-contain"
+                        />
+                        {idx === 0 ? (
+                          <span className="absolute top-0.5 left-0.5 bg-primary text-white text-[8px] font-bold px-1 rounded shadow-xs">
+                            Primary
+                          </span>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => handleRemovePhoto(idx)}
-                            className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full p-0.5 opacity-0 group-hover/thumb:opacity-100 transition-opacity cursor-pointer shadow-xs"
-                            title="Remove photo"
+                            onClick={() => handleSetPrimaryPhoto(idx)}
+                            className="absolute inset-0 bg-navy/70 text-white text-[9px] font-bold opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center text-center p-1 transition-opacity cursor-pointer"
                           >
-                            <X className="h-3 w-3" />
+                            Set Primary
                           </button>
-                        </div>
-                      ))}
-                    </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePhoto(idx)}
+                          className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full p-0.5 opacity-0 group-hover/thumb:opacity-100 transition-opacity cursor-pointer shadow-xs"
+                          title="Remove photo"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                    <label
+                      className="h-16 w-16 rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/50 hover:bg-blue-100/70 hover:border-primary flex flex-col items-center justify-center gap-0.5 text-primary cursor-pointer transition-colors"
+                      title="Select one or multiple photos to add"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span className="text-[9px] font-bold">Add</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleImageFileUpload}
+                        className="hidden"
+                      />
+                    </label>
                   </div>
-                )}
+                </div>
 
                 <div className="flex items-start gap-3">
                   {/* Live Primary Preview Box */}
@@ -3096,19 +3172,28 @@ export default function AdminDashboardPage() {
                         <input
                           type="url"
                           data-image-url-input="true"
-                          value={formImageUrl}
-                          onChange={(e) => setFormImageUrl(e.target.value)}
-                          placeholder="Paste image URL (Google, distributor, etc.)"
+                          value={newPhotoInput}
+                          onChange={(e) => setNewPhotoInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              if (newPhotoInput.trim()) {
+                                addImageUrlToGallery(newPhotoInput);
+                                setNewPhotoInput('');
+                              }
+                            }
+                          }}
+                          placeholder="Paste image URL & click + Add (repeat for more)"
                           className="w-full h-8 pl-8 pr-2 rounded-lg border border-border bg-white text-[11px] text-navy focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       </div>
                       <button
                         type="button"
                         onClick={() => {
-                          const trimmed = formImageUrl.trim();
-                          if (trimmed) {
-                            setFormImages((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
-                            showToast('Photo added to gallery!');
+                          const targetUrl = newPhotoInput.trim() || formImageUrl.trim();
+                          if (targetUrl) {
+                            addImageUrlToGallery(targetUrl);
+                            setNewPhotoInput('');
                           }
                         }}
                         className="h-8 px-2.5 rounded-lg bg-primary text-white text-[10.5px] font-bold hover:bg-primary-hover transition-colors shrink-0 cursor-pointer"
@@ -3132,10 +3217,11 @@ export default function AdminDashboardPage() {
 
                       <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-white text-[11px] font-bold text-navy hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors">
                         <Upload className="h-3.5 w-3.5 text-primary" />
-                        <span>Upload new photo</span>
+                        <span>Upload photos (Multi)</span>
                         <input
                           type="file"
                           accept="image/*"
+                          multiple
                           onChange={handleImageFileUpload}
                           className="hidden"
                         />

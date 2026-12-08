@@ -8,7 +8,8 @@ const SUPABASE_ANON_KEY =
   'sb_publishable_Pi_q-MeEtDkT5-03RE_9fQ_f461abXL';
 
 export function getSupabaseClient() {
-  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
+  return createClient(SUPABASE_URL, key, {
     auth: { persistSession: false },
   });
 }

@@ -115,6 +115,7 @@ const safeStorage = {
 
 let lastSyncTimestamp = 0;
 let inFlightSyncPromise: Promise<void> | null = null;
+const pendingAdds = new Map<string, Product>();
 
 export const useProductsStore = create<ProductsState>()(
   persist(
@@ -160,6 +161,7 @@ export const useProductsStore = create<ProductsState>()(
         });
 
         lastSyncTimestamp = 0;
+        pendingAdds.set(newProduct.id, newProduct);
         // Sync to API route
         try {
           const res = await fetch('/api/products', {
@@ -167,9 +169,16 @@ export const useProductsStore = create<ProductsState>()(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(newProduct),
           });
-          return await res.json();
+          const data = await res.json();
+          lastSyncTimestamp = Date.now();
+          if (data && data.supabaseSynced === false && data.supabaseError) {
+            set({ error: `Supabase sync warning: ${data.supabaseError}` });
+          }
+          return data;
         } catch (err) {
           console.warn('Product sync to API error:', err);
+        } finally {
+          pendingAdds.delete(newProduct.id);
         }
       },
 
@@ -359,13 +368,19 @@ export const useProductsStore = create<ProductsState>()(
               const deletedSet = new Set(
                 deletedIds.map((id) => (id || '').trim().toLowerCase()).filter(Boolean)
               );
-              // Server is authoritative: if server has 0 items, active is 0 items
+              // Server is authoritative, but preserve any in-flight optimistic adds
               const active = serverProducts.filter((p) => {
                 if (!p) return false;
                 const pIdLower = (p.id || '').toLowerCase();
                 const pSlugLower = (p.slug || '').toLowerCase();
                 return !deletedSet.has(pIdLower) && !deletedSet.has(pSlugLower);
               });
+              const activeIds = new Set(active.map((p) => p.id));
+              for (const [pendingId, pendingProd] of pendingAdds.entries()) {
+                if (!activeIds.has(pendingId)) {
+                  active.unshift(pendingProd);
+                }
+              }
               lastSyncTimestamp = Date.now();
               set({ products: active, source, isLoading: false, error: null });
             } else {

@@ -151,6 +151,7 @@ export const useProductsStore = create<ProductsState>()(
           if (typeof window !== 'undefined') {
             try {
               localStorage.setItem('guna_deleted_product_ids', JSON.stringify(updatedDeleted));
+              document.cookie = `guna_deleted_ids=${encodeURIComponent(JSON.stringify(updatedDeleted))}; path=/; max-age=31536000; SameSite=Lax`;
             } catch {}
           }
 

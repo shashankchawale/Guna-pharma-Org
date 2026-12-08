@@ -186,6 +186,21 @@ export async function upsertSupabaseProduct(product: Product): Promise<{ success
 
     const { error } = await supabase.from('products').upsert(row, { onConflict: 'id' });
     if (error) {
+      // Handle duplicate slug constraint by appending a unique ID suffix and retrying
+      const isDuplicateSlug =
+        error.code === '23505' ||
+        error.message?.includes('products_slug_key') ||
+        error.message?.includes('duplicate key');
+      if (isDuplicateSlug) {
+        const suffix = String(product.id).replace(/[^a-zA-Z0-9]/g, '').slice(-6) || Date.now().toString().slice(-5);
+        const retryRow = { ...row, slug: `${row.slug}-${suffix}` };
+        const { error: retryErr } = await supabase.from('products').upsert(retryRow, { onConflict: 'id' });
+        if (!retryErr) {
+          return { success: true };
+        }
+        console.warn('Could not upsert into Supabase products after slug retry:', retryErr.message);
+        return { success: false, error: retryErr.message };
+      }
       console.warn('Could not upsert into Supabase products:', error.message);
       return { success: false, error: error.message };
     }

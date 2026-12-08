@@ -271,43 +271,38 @@ export async function getLiveCatalogProducts(cookieDeletedIds: string[] = []): P
   source: 'supabase' | 'database';
   supabaseHealth: SupabaseHealth;
 }> {
-  const now = Date.now();
-  const CACHE_TTL_MS = 30_000; // 30 seconds
+  const health = await checkSupabaseHealth();
+  let supabaseProducts: Product[] | null = null;
 
-  let baseResult = serverLiveProductsCache?.data;
-  if (!baseResult || now - (serverLiveProductsCache?.timestamp || 0) > CACHE_TTL_MS) {
-    const health = await checkSupabaseHealth();
-    let supabaseProducts: Product[] | null = null;
+  if (health.connected && health.tableExists) {
+    supabaseProducts = await fetchSupabaseProducts();
+  }
 
-    if (health.connected && health.tableExists) {
-      supabaseProducts = await fetchSupabaseProducts();
+  const localProducts = getServerProducts([]);
+  let baseResult: {
+    products: Product[];
+    source: 'supabase' | 'database';
+    supabaseHealth: SupabaseHealth;
+  };
+
+  if (supabaseProducts && supabaseProducts.length > 0) {
+    const productMap = new Map<string, Product>();
+    for (const p of localProducts) {
+      if (p && p.id) productMap.set(p.id, p);
     }
-
-    const localProducts = getServerProducts([]);
-    if (supabaseProducts && supabaseProducts.length > 0) {
-      const productMap = new Map<string, Product>();
-      for (const p of localProducts) {
-        if (p && p.id) productMap.set(p.id, p);
-      }
-      for (const p of supabaseProducts) {
-        if (p && p.id) productMap.set(p.id, normalizeProduct(p));
-      }
-      baseResult = {
-        products: Array.from(productMap.values()),
-        source: 'supabase',
-        supabaseHealth: health,
-      };
-    } else {
-      baseResult = {
-        products: localProducts,
-        source: 'database',
-        supabaseHealth: health,
-      };
+    for (const p of supabaseProducts) {
+      if (p && p.id) productMap.set(p.id, normalizeProduct(p));
     }
-
-    serverLiveProductsCache = {
-      timestamp: now,
-      data: baseResult,
+    baseResult = {
+      products: Array.from(productMap.values()),
+      source: 'supabase',
+      supabaseHealth: health,
+    };
+  } else {
+    baseResult = {
+      products: localProducts,
+      source: 'database',
+      supabaseHealth: health,
     };
   }
 

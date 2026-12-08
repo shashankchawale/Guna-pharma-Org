@@ -1046,7 +1046,9 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     const mrpNum = Number(formMrp) || 29.99;
     const priceNum = Number(formSellingPrice) || 24.99;
-    const slug = formName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const baseSlug = formName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || generateNewProductId();
+    const slugExists = productList.some((p) => (p.slug || '').toLowerCase() === baseSlug);
+    const slug = slugExists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
     const finalImagesList = formImages.filter((img) => img.trim().length > 0);
     const primaryImage = finalImagesList[0] || formImageUrl.trim() || 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop&q=80';
     const allImages = finalImagesList.length > 0 ? finalImagesList : [primaryImage];
@@ -1098,6 +1100,8 @@ export default function AdminDashboardPage() {
         if (resData?.supabaseSynced) {
           showToast(`Product '${addedProductName}' saved with ${allImages.length} photo(s) & synced to Supabase!`);
           checkSupabaseStatus();
+        } else if (resData?.supabaseError) {
+          showToast(`Saved locally, but Supabase sync failed: ${resData.supabaseError}`);
         } else {
           showToast(`Product '${addedProductName}' saved with ${allImages.length} photo(s) locally.`);
         }

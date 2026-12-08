@@ -10,6 +10,7 @@ interface DiscountLead {
   discount_code: string;
   discount_percent: number;
   status: string;
+  notes?: string;
   created_at: string;
 }
 
@@ -29,10 +30,20 @@ export async function POST(req: NextRequest) {
     const fullName = String(body.fullName || body.full_name || '').trim();
     const phone = String(body.phone || '').trim();
     const email = String(body.email || '').trim();
-    const discountCode = String(body.discountCode || 'SAVE10').trim().toUpperCase();
-    const discountPercent = 10;
+    const source = String(body.source || 'discount_popup').trim();
+    const isAuthLead = source === 'customer_signup' || source === 'customer_login';
+    const discountCode = String(body.discountCode || (isAuthLead ? 'ACCOUNT' : 'SAVE10')).trim().toUpperCase();
+    const discountPercent = isAuthLead ? 0 : 10;
+    const leadStatus = isAuthLead ? (source === 'customer_signup' ? 'registered' : 'signed_in') : 'claimed';
+    const leadNotes =
+      source === 'customer_signup'
+        ? 'Captured via Customer Account Sign Up'
+        : source === 'customer_login'
+        ? 'Captured via Customer Login'
+        : 'Submitted via 10% Discount Pop-up';
 
-    if (!fullName || fullName.length < 2) {
+    const resolvedName = fullName || (email ? email.split('@')[0] : 'Customer');
+    if (!isAuthLead && (!fullName || fullName.length < 2)) {
       return NextResponse.json(
         { success: false, error: 'Please enter your full name.' },
         { status: 400 }
@@ -50,18 +61,24 @@ export async function POST(req: NextRequest) {
 
     const leadRecord: DiscountLead = {
       id: `lead_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      full_name: fullName,
+      full_name: resolvedName,
       phone,
       email: email || undefined,
       discount_code: discountCode,
       discount_percent: discountPercent,
-      status: 'claimed',
+      status: leadStatus,
+      notes: leadNotes,
       created_at: new Date().toISOString(),
     };
 
-    // Store in memory first
-    memoryLeads.unshift(leadRecord);
-    if (memoryLeads.length > 500) memoryLeads.pop();
+    // Store in memory first (deduplicating by phone)
+    const existingMemIdx = memoryLeads.findIndex((m) => m.phone === phone);
+    if (existingMemIdx >= 0) {
+      memoryLeads[existingMemIdx] = { ...memoryLeads[existingMemIdx], ...leadRecord, id: memoryLeads[existingMemIdx].id };
+    } else {
+      memoryLeads.unshift(leadRecord);
+      if (memoryLeads.length > 500) memoryLeads.pop();
+    }
 
     // Persist to Supabase
     let savedToSupabase = false;
@@ -70,37 +87,48 @@ export async function POST(req: NextRequest) {
     try {
       const supabase = getSupabaseClient();
 
-      // 1. Try to insert into discount_leads table
-      const { error: leadsErr } = await supabase.from('discount_leads').insert({
-        full_name: fullName,
-        phone,
-        email: email || null,
-        discount_code: discountCode,
-        discount_percent: discountPercent,
-        status: 'claimed',
-        notes: 'Submitted via 10% Discount Pop-up',
-      });
+      // Check if phone already exists in discount_leads to avoid duplicate rows on repeat logins
+      const { data: existingRows } = await supabase
+        .from('discount_leads')
+        .select('id')
+        .eq('phone', phone)
+        .limit(1);
 
-      if (!leadsErr) {
+      if (existingRows && existingRows.length > 0) {
         savedToSupabase = true;
       } else {
-        supabaseError = leadsErr.message;
-        console.warn('Note: discount_leads table insert:', leadsErr.message);
-
-        // 2. Fallback to enquiries table if discount_leads table is not yet created
-        const { error: enquiryErr } = await supabase.from('enquiries').insert({
-          full_name: fullName,
-          email: email || `${digitsOnly}@customer.gunapharma.com`,
-          country: 'India',
-          enquiry_type: '10% Discount Claim',
-          message: `10% Discount claimed by customer. Phone/WhatsApp: ${phone}. Coupon Code: ${discountCode}`,
-          status: 'claimed',
+        // 1. Try to insert into discount_leads table
+        const { error: leadsErr } = await supabase.from('discount_leads').insert({
+          full_name: resolvedName,
+          phone,
+          email: email || null,
+          discount_code: discountCode,
+          discount_percent: discountPercent,
+          status: leadStatus,
+          notes: leadNotes,
         });
 
-        if (!enquiryErr) {
+        if (!leadsErr) {
           savedToSupabase = true;
         } else {
-          console.warn('Note: enquiries fallback insert:', enquiryErr.message);
+          supabaseError = leadsErr.message;
+          console.warn('Note: discount_leads table insert:', leadsErr.message);
+
+          // 2. Fallback to enquiries table if discount_leads table is not yet created
+          const { error: enquiryErr } = await supabase.from('enquiries').insert({
+            full_name: resolvedName,
+            email: email || `${digitsOnly}@customer.gunapharma.com`,
+            country: 'India',
+            enquiry_type: isAuthLead ? 'Customer Login Lead' : '10% Discount Claim',
+            message: `${leadNotes}. Phone/WhatsApp: ${phone}.${isAuthLead ? '' : ` Coupon Code: ${discountCode}`}`,
+            status: leadStatus,
+          });
+
+          if (!enquiryErr) {
+            savedToSupabase = true;
+          } else {
+            console.warn('Note: enquiries fallback insert:', enquiryErr.message);
+          }
         }
       }
     } catch (dbErr: unknown) {
@@ -142,8 +170,9 @@ export async function GET() {
           phone: d.phone,
           email: d.email || undefined,
           discount_code: d.discount_code || 'SAVE10',
-          discount_percent: d.discount_percent || 10,
+          discount_percent: d.discount_percent ?? 10,
           status: d.status || 'claimed',
+          notes: d.notes || undefined,
           created_at: d.created_at || new Date().toISOString(),
         }));
       }

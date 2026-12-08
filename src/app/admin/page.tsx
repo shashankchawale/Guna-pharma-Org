@@ -1543,7 +1543,7 @@ export default function AdminDashboardPage() {
         {[
           { id: 'bookings', label: 'All Website Bookings', icon: ClipboardList, count: bookings.length },
           { id: 'products', label: 'Products & Inventory', icon: Package, count: productList.length },
-          { id: 'discount-leads', label: '10% Discount Leads', icon: Gift, count: discountLeads.length },
+          { id: 'discount-leads', label: 'Customer & Discount Leads', icon: Gift, count: discountLeads.length },
           { id: 'enquiries', label: 'Customer Enquiries', icon: Inbox, count: enquiries.length },
           { id: 'quotes', label: 'Wholesale Quotes', icon: FileText, count: quotes.length },
           { id: 'overview', label: 'Overview & Analytics', icon: BarChart3 },
@@ -2175,7 +2175,7 @@ export default function AdminDashboardPage() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-extrabold text-navy">10% Discount Customer Leads</h2>
+                <h2 className="text-lg font-extrabold text-navy">Customer &amp; 10% Discount Leads</h2>
                 <span className="rounded-full bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5">
                   {discountLeads.length} Leads
                 </span>
@@ -2318,10 +2318,17 @@ export default function AdminDashboardPage() {
                           </td>
 
                           <td className="py-3.5 px-4">
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
-                              <Percent className="h-3 w-3" />
-                              {lead.discount_code || 'SAVE10'} (10% OFF)
-                            </span>
+                            {lead.status === 'registered' || lead.status === 'signed_in' || lead.discount_code === 'ACCOUNT' ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 border border-blue-200">
+                                <User className="h-3 w-3" />
+                                {lead.status === 'registered' ? 'Account Sign Up' : 'Customer Login'}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
+                                <Percent className="h-3 w-3" />
+                                {lead.discount_code || 'SAVE10'} (10% OFF)
+                              </span>
+                            )}
                           </td>
 
                           <td className="py-3.5 px-4 text-right">

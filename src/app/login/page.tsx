@@ -13,6 +13,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  Phone,
   ShieldCheck,
   Sparkles,
   User,
@@ -83,6 +84,7 @@ function LoginFormContent() {
 
   const [mode, setMode] = React.useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = React.useState('');
+  const [phone, setPhone] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [fullName, setFullName] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
@@ -109,6 +111,14 @@ function LoginFormContent() {
     const supabase = createClient();
 
     try {
+      const cleanPhone = phone.trim();
+      const phoneDigits = cleanPhone.replace(/\D/g, '');
+      if (!cleanPhone || phoneDigits.length < 6) {
+        setErrorMsg('Please enter a valid phone or WhatsApp number.');
+        setLoading(false);
+        return;
+      }
+
       if (mode === 'signin') {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -122,6 +132,19 @@ function LoginFormContent() {
         }
 
         if (data.session && data.user) {
+          // Persist phone on user profile metadata and capture customer lead
+          supabase.auth.updateUser({ data: { phone: cleanPhone } }).catch(() => {});
+          fetch('/api/discount-claim', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fullName: data.user.user_metadata?.full_name || email.trim().split('@')[0],
+              phone: cleanPhone,
+              email: email.trim(),
+              source: 'customer_login',
+            }),
+          }).catch(() => {});
+
           setUser(data.user);
           setSession(data.session);
           setSuccessMsg('Signed in successfully! Redirecting...');
@@ -155,6 +178,7 @@ function LoginFormContent() {
           options: {
             data: {
               full_name: fullName.trim(),
+              phone: cleanPhone,
             },
           },
         });
@@ -164,6 +188,18 @@ function LoginFormContent() {
           setLoading(false);
           return;
         }
+
+        // Record customer lead with phone number for admin follow-up
+        fetch('/api/discount-claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fullName: fullName.trim(),
+            phone: cleanPhone,
+            email: email.trim(),
+            source: 'customer_signup',
+          }),
+        }).catch(() => {});
 
         // Trigger welcome email via Supabase Edge Function
         if (data.user) {
@@ -303,6 +339,23 @@ function LoginFormContent() {
                 placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                className="w-full h-11 rounded-xl border border-border pl-10 pr-4 text-sm text-navy placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              Phone / WhatsApp Number
+            </label>
+            <div className="relative">
+              <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                type="tel"
+                required
+                placeholder="+1 555 012 3456 or +91 98201 44521"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
                 className="w-full h-11 rounded-xl border border-border pl-10 pr-4 text-sm text-navy placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>

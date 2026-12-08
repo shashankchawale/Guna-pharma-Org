@@ -3,9 +3,10 @@
 import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Globe2, MessageCircle, Send, Video, Mail, Phone, MapPin, Truck, Shield, Star, Headphones, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Mail, Phone, MapPin, Truck, Shield, Star, Headphones, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { brandConfig } from '@/lib/config';
+import { InstagramIcon, MetaIcon, XIcon, FacebookIcon, useSocialLinks, resolveSocialUrl } from '@/components/common/social-icons';
 
 const footerLinks = {
   shop: [
@@ -50,6 +51,7 @@ const trustBadges = [
 ];
 
 export function Footer() {
+  const socialLinks = useSocialLinks();
   const [newsletterEmail, setNewsletterEmail] = React.useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = React.useState(false);
 
@@ -115,43 +117,47 @@ export function Footer() {
                 {brandConfig.description}
               </p>
 
-              {/* Social Links */}
+              {/* Social Links: Instagram, Meta, X, Facebook */}
               <div className="flex items-center gap-3 pt-1">
                 <a
-                  href={brandConfig.social.facebook}
+                  href={resolveSocialUrl(socialLinks.instagram, 'instagram')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-blue-200 hover:bg-white hover:text-[#0A2660] hover:border-white transition-all"
-                  aria-label="Facebook"
-                >
-                  <Globe2 className="h-5 w-5" />
-                </a>
-                <a
-                  href={brandConfig.social.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-blue-200 hover:bg-white hover:text-[#0A2660] hover:border-white transition-all"
+                  className="group flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-blue-200 hover:bg-white hover:text-[#E4405F] hover:border-white transition-all hover:scale-105 active:scale-95 shadow-sm"
                   aria-label="Instagram"
+                  title="Follow GUNA PHARMA on Instagram"
                 >
-                  <MessageCircle className="h-5 w-5" />
+                  <InstagramIcon className="h-4.5 w-4.5 transition-transform group-hover:scale-110" />
                 </a>
                 <a
-                  href={brandConfig.social.twitter}
+                  href={resolveSocialUrl(socialLinks.meta, 'meta')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-blue-200 hover:bg-white hover:text-[#0A2660] hover:border-white transition-all"
-                  aria-label="Twitter"
+                  className="group flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-blue-200 hover:bg-white hover:text-[#0081FB] hover:border-white transition-all hover:scale-105 active:scale-95 shadow-sm"
+                  aria-label="Meta"
+                  title="GUNA PHARMA on Meta"
                 >
-                  <Send className="h-5 w-5" />
+                  <MetaIcon className="h-4.5 w-4.5 transition-transform group-hover:scale-110" />
                 </a>
                 <a
-                  href={brandConfig.social.youtube}
+                  href={resolveSocialUrl(socialLinks.x, 'x')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-blue-200 hover:bg-white hover:text-[#0A2660] hover:border-white transition-all"
-                  aria-label="YouTube"
+                  className="group flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-blue-200 hover:bg-white hover:text-black hover:border-white transition-all hover:scale-105 active:scale-95 shadow-sm"
+                  aria-label="X (formerly Twitter)"
+                  title="Follow GUNA PHARMA on X"
                 >
-                  <Video className="h-5 w-5" />
+                  <XIcon className="h-4 w-4 transition-transform group-hover:scale-110" />
+                </a>
+                <a
+                  href={resolveSocialUrl(socialLinks.facebook, 'facebook')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-blue-200 hover:bg-white hover:text-[#1877F2] hover:border-white transition-all hover:scale-105 active:scale-95 shadow-sm"
+                  aria-label="Facebook"
+                  title="Follow GUNA PHARMA on Facebook"
+                >
+                  <FacebookIcon className="h-4.5 w-4.5 transition-transform group-hover:scale-110" />
                 </a>
               </div>
             </div>

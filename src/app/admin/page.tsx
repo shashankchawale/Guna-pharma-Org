@@ -41,6 +41,7 @@ import {
   ShoppingBag,
   Sparkles,
   Stethoscope,
+  Share2,
   Trash2,
   Truck,
   Upload,
@@ -48,6 +49,16 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import {
+  InstagramIcon,
+  MetaIcon,
+  XIcon,
+  FacebookIcon,
+  resolveSocialUrl,
+  useSocialLinks,
+  saveSocialLinks,
+  DEFAULT_SOCIAL_LINKS,
+} from '@/components/common/social-icons';
 import { products as initialCatalogProducts, categories } from '@/lib/catalog';
 import type { Product } from '@/types';
 import { useAuthStore } from '@/store/auth';
@@ -293,8 +304,30 @@ export default function AdminDashboardPage() {
     return isAdminEmail || isAdminRole;
   }, [user, isClientAuthorized, inlineAuthorized]);
 
-  // Tabs: 'bookings' is default, plus 'discount-leads' for 10% voucher customer leads
-  const [activeTab, setActiveTab] = React.useState<'bookings' | 'products' | 'discount-leads' | 'enquiries' | 'quotes' | 'overview'>('bookings');
+  // Tabs: 'bookings' is default, plus 'discount-leads' for 10% voucher customer leads, 'social-links' for footer redirection links
+  const [activeTab, setActiveTab] = React.useState<'bookings' | 'products' | 'discount-leads' | 'enquiries' | 'quotes' | 'overview' | 'social-links'>('bookings');
+
+  // Live social links configuration
+  const liveSocial = useSocialLinks();
+  const [socialForm, setSocialForm] = React.useState({
+    instagram: DEFAULT_SOCIAL_LINKS.instagram,
+    meta: DEFAULT_SOCIAL_LINKS.meta,
+    x: DEFAULT_SOCIAL_LINKS.x,
+    facebook: DEFAULT_SOCIAL_LINKS.facebook,
+  });
+  const [socialSaveSuccess, setSocialSaveSuccess] = React.useState(false);
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setSocialForm({
+        instagram: liveSocial.instagram || DEFAULT_SOCIAL_LINKS.instagram,
+        meta: liveSocial.meta || DEFAULT_SOCIAL_LINKS.meta,
+        x: liveSocial.x || DEFAULT_SOCIAL_LINKS.x,
+        facebook: liveSocial.facebook || DEFAULT_SOCIAL_LINKS.facebook,
+      });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [liveSocial]);
 
   // Bookings state
   const [bookings, setBookings] = React.useState<BookingItem[]>([]);
@@ -1554,6 +1587,7 @@ export default function AdminDashboardPage() {
           { id: 'discount-leads', label: 'Customer & Discount Leads', icon: Gift, count: discountLeads.length },
           { id: 'enquiries', label: 'Customer Enquiries', icon: Inbox, count: enquiries.length },
           { id: 'quotes', label: 'Wholesale Quotes', icon: FileText, count: quotes.length },
+          { id: 'social-links', label: 'Social Accounts', icon: Share2 },
           { id: 'overview', label: 'Overview & Analytics', icon: BarChart3 },
         ].map((tab) => {
           const isActive = activeTab === tab.id;
@@ -2692,6 +2726,288 @@ export default function AdminDashboardPage() {
               <p className="mt-3 text-3xl font-black text-blue-600">{quotes.length}</p>
               <p className="mt-1 text-xs text-gray-500">B2B & bulk inquiries</p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: SOCIAL MEDIA ACCOUNTS & REDIRECTION */}
+      {activeTab === 'social-links' && (
+        <div className="space-y-6">
+          <div className="rounded-3xl border border-border/80 bg-white p-6 sm:p-8 shadow-soft space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/70 pb-5">
+              <div>
+                <div className="flex items-center gap-2">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Share2 className="h-5 w-5" />
+                  </div>
+                  <h2 className="text-xl font-black text-navy tracking-tight">Social Media Redirection Links</h2>
+                </div>
+                <p className="mt-1 text-xs text-gray-500 max-w-xl">
+                  Configure your official brand profiles for the website footer. You can enter an account name (e.g. <span className="font-semibold text-gray-700">@gunapharma</span> or <span className="font-semibold text-gray-700">gunapharma</span>) or a full URL (<span className="font-semibold text-gray-700">https://...</span>). The website will automatically redirect visitors to your exact page.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSocialForm({
+                      instagram: DEFAULT_SOCIAL_LINKS.instagram,
+                      meta: DEFAULT_SOCIAL_LINKS.meta,
+                      x: DEFAULT_SOCIAL_LINKS.x,
+                      facebook: DEFAULT_SOCIAL_LINKS.facebook,
+                    });
+                  }}
+                  className="rounded-xl border border-border px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-slate-50 transition-colors"
+                >
+                  Reset Defaults
+                </button>
+              </div>
+            </div>
+
+            {socialSaveSuccess && (
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex items-center gap-3 text-emerald-800 text-xs font-semibold animate-in fade-in slide-in-from-top duration-200">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                <span>Social media links saved successfully! The footer on your website is now updated with your redirect links.</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveSocialLinks(socialForm);
+                setSocialSaveSuccess(true);
+                setTimeout(() => setSocialSaveSuccess(false), 4000);
+              }}
+              className="space-y-6"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* 1. Instagram */}
+                <div className="rounded-2xl border border-border/80 bg-slate-50/50 p-5 space-y-3 hover:border-[#E4405F]/40 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#FD1D1D] via-[#E1306C] to-[#833AB4] text-white shadow-xs">
+                        <InstagramIcon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-navy text-sm">Instagram</h3>
+                        <p className="text-[11px] text-gray-500">Profile handle or link</p>
+                      </div>
+                    </div>
+                    {socialForm.instagram && (
+                      <a
+                        href={resolveSocialUrl(socialForm.instagram, 'instagram')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                      >
+                        <span>Test Link</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+                      Account Handle or Full URL
+                    </label>
+                    <input
+                      type="text"
+                      value={socialForm.instagram}
+                      onChange={(e) => setSocialForm({ ...socialForm, instagram: e.target.value })}
+                      placeholder="@curespheresglobal or https://www.instagram.com/curespheresglobal"
+                      className="w-full h-11 rounded-xl border border-border bg-white px-3.5 text-xs text-navy placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary font-mono"
+                    />
+                  </div>
+                  <div className="rounded-lg bg-white p-2.5 border border-border/60 text-[11px] text-gray-500 truncate">
+                    <span className="font-semibold text-gray-700">Redirects to: </span>
+                    <span className="text-primary font-mono">{resolveSocialUrl(socialForm.instagram, 'instagram')}</span>
+                  </div>
+                </div>
+
+                {/* 2. Meta */}
+                <div className="rounded-2xl border border-border/80 bg-slate-50/50 p-5 space-y-3 hover:border-[#0081FB]/40 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0081FB] text-white shadow-xs">
+                        <MetaIcon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-navy text-sm">Meta</h3>
+                        <p className="text-[11px] text-gray-500">Meta Business / Corporate link</p>
+                      </div>
+                    </div>
+                    {socialForm.meta && (
+                      <a
+                        href={resolveSocialUrl(socialForm.meta, 'meta')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                      >
+                        <span>Test Link</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+                      Meta Profile URL or Handle
+                    </label>
+                    <input
+                      type="text"
+                      value={socialForm.meta}
+                      onChange={(e) => setSocialForm({ ...socialForm, meta: e.target.value })}
+                      placeholder="https://about.meta.com or company handle"
+                      className="w-full h-11 rounded-xl border border-border bg-white px-3.5 text-xs text-navy placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary font-mono"
+                    />
+                  </div>
+                  <div className="rounded-lg bg-white p-2.5 border border-border/60 text-[11px] text-gray-500 truncate">
+                    <span className="font-semibold text-gray-700">Redirects to: </span>
+                    <span className="text-primary font-mono">{resolveSocialUrl(socialForm.meta, 'meta')}</span>
+                  </div>
+                </div>
+
+                {/* 3. X (formerly Twitter) */}
+                <div className="rounded-2xl border border-border/80 bg-slate-50/50 p-5 space-y-3 hover:border-black/30 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-black text-white shadow-xs">
+                        <XIcon className="h-4.5 w-4.5" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-navy text-sm">X (formerly Twitter)</h3>
+                        <p className="text-[11px] text-gray-500">X handle or URL</p>
+                      </div>
+                    </div>
+                    {socialForm.x && (
+                      <a
+                        href={resolveSocialUrl(socialForm.x, 'x')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                      >
+                        <span>Test Link</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+                      Account Handle or Full URL
+                    </label>
+                    <input
+                      type="text"
+                      value={socialForm.x}
+                      onChange={(e) => setSocialForm({ ...socialForm, x: e.target.value })}
+                      placeholder="@gunapharma or https://x.com/gunapharma"
+                      className="w-full h-11 rounded-xl border border-border bg-white px-3.5 text-xs text-navy placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary font-mono"
+                    />
+                  </div>
+                  <div className="rounded-lg bg-white p-2.5 border border-border/60 text-[11px] text-gray-500 truncate">
+                    <span className="font-semibold text-gray-700">Redirects to: </span>
+                    <span className="text-primary font-mono">{resolveSocialUrl(socialForm.x, 'x')}</span>
+                  </div>
+                </div>
+
+                {/* 4. Facebook */}
+                <div className="rounded-2xl border border-border/80 bg-slate-50/50 p-5 space-y-3 hover:border-[#1877F2]/40 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1877F2] text-white shadow-xs">
+                        <FacebookIcon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-navy text-sm">Facebook</h3>
+                        <p className="text-[11px] text-gray-500">Facebook page or username</p>
+                      </div>
+                    </div>
+                    {socialForm.facebook && (
+                      <a
+                        href={resolveSocialUrl(socialForm.facebook, 'facebook')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                      >
+                        <span>Test Link</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+                      Page Name, Handle, or Full URL
+                    </label>
+                    <input
+                      type="text"
+                      value={socialForm.facebook}
+                      onChange={(e) => setSocialForm({ ...socialForm, facebook: e.target.value })}
+                      placeholder="gunapharma or https://facebook.com/gunapharma"
+                      className="w-full h-11 rounded-xl border border-border bg-white px-3.5 text-xs text-navy placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary font-mono"
+                    />
+                  </div>
+                  <div className="rounded-lg bg-white p-2.5 border border-border/60 text-[11px] text-gray-500 truncate">
+                    <span className="font-semibold text-gray-700">Redirects to: </span>
+                    <span className="text-primary font-mono">{resolveSocialUrl(socialForm.facebook, 'facebook')}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Preview Box matching website footer */}
+              <div className="rounded-2xl border border-border bg-gradient-to-r from-[#0A2660] to-[#041230] p-5 text-white flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div>
+                  <h4 className="font-bold text-sm text-white">Live Footer Buttons Preview</h4>
+                  <p className="text-xs text-blue-200/80">These 4 brand icons appear in your website footer and link to your configured accounts.</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <a
+                    href={resolveSocialUrl(socialForm.instagram, 'instagram')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white hover:text-[#E4405F] transition-all"
+                    title="Instagram"
+                  >
+                    <InstagramIcon className="h-5 w-5" />
+                  </a>
+                  <a
+                    href={resolveSocialUrl(socialForm.meta, 'meta')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white hover:text-[#0081FB] transition-all"
+                    title="Meta"
+                  >
+                    <MetaIcon className="h-5 w-5" />
+                  </a>
+                  <a
+                    href={resolveSocialUrl(socialForm.x, 'x')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white hover:text-black transition-all"
+                    title="X"
+                  >
+                    <XIcon className="h-4.5 w-4.5" />
+                  </a>
+                  <a
+                    href={resolveSocialUrl(socialForm.facebook, 'facebook')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white hover:text-[#1877F2] transition-all"
+                    title="Facebook"
+                  >
+                    <FacebookIcon className="h-5 w-5" />
+                  </a>
+                </div>
+              </div>
+
+              {/* Action Button */}
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-primary px-6 py-3 text-xs font-bold text-white shadow-md hover:bg-primary-hover transition-all active:scale-95"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Save & Apply Links to Website</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

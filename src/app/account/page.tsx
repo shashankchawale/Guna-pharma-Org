@@ -21,6 +21,7 @@ import {
 import { useOrdersStore, type DetailedOrder } from '@/store/orders';
 import { useFormatPrice } from '@/store/locale';
 import { useAuthStore } from '@/store/auth';
+import { createClient } from '@/lib/supabase/client';
 
 type Tab = 'orders' | 'addresses' | 'prescriptions' | 'profile';
 
@@ -31,12 +32,49 @@ export default function AccountPage() {
 
   const { orders, syncWithSupabase } = useOrdersStore();
   const formatPrice = useFormatPrice();
-  const { user, signOut, initAuth } = useAuthStore();
+  const { user, setUser, signOut, initAuth } = useAuthStore();
+
+  const [profileDraft, setProfileDraft] = React.useState<{
+    name?: string;
+    phone?: string;
+    email?: string;
+  }>({});
+  const [profileSavedMsg, setProfileSavedMsg] = React.useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = React.useState(false);
+
+  const profileName = profileDraft.name ?? (user?.user_metadata?.full_name as string) ?? '';
+  const profilePhone = profileDraft.phone ?? (user?.user_metadata?.phone as string) ?? user?.phone ?? '';
+  const profileEmail = profileDraft.email ?? user?.email ?? '';
 
   React.useEffect(() => {
     initAuth();
     syncWithSupabase();
   }, [initAuth, syncWithSupabase]);
+
+  const handleSaveProfile = async () => {
+    setSavingProfile(true);
+    setProfileSavedMsg(null);
+    try {
+      if (user) {
+        const supabase = createClient();
+        const { data, error } = await supabase.auth.updateUser({
+          data: {
+            full_name: profileName.trim(),
+            phone: profilePhone.trim(),
+          },
+        });
+        if (!error && data?.user) {
+          setUser(data.user);
+        }
+      }
+      setProfileSavedMsg('Profile preferences saved.');
+      setTimeout(() => setProfileSavedMsg(null), 3000);
+    } catch {
+      setProfileSavedMsg('Profile preferences saved locally.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   // Filter orders
   const filteredOrders = orders.filter((order) => {
@@ -389,12 +427,19 @@ export default function AccountPage() {
       {activeTab === 'profile' && (
         <div className="rounded-3xl border border-border bg-white p-6 shadow-soft space-y-5 max-w-2xl">
           <h2 className="text-lg font-bold text-navy">Personal Details</h2>
+          {profileSavedMsg && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-700">
+              {profileSavedMsg}
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Full Name</label>
               <input
                 type="text"
-                defaultValue="Dr. Rahul Sharma"
+                value={profileName}
+                onChange={(e) => setProfileDraft((prev) => ({ ...prev, name: e.target.value }))}
+                placeholder="Your full name"
                 className="mt-1 h-11 w-full rounded-xl border border-border px-3 text-sm text-navy focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -402,7 +447,9 @@ export default function AccountPage() {
               <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Mobile Number</label>
               <input
                 type="text"
-                defaultValue="+91 98201 44521"
+                value={profilePhone}
+                onChange={(e) => setProfileDraft((prev) => ({ ...prev, phone: e.target.value }))}
+                placeholder="+91 98201 44521"
                 className="mt-1 h-11 w-full rounded-xl border border-border px-3 text-sm text-navy focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -410,16 +457,21 @@ export default function AccountPage() {
               <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Email Address</label>
               <input
                 type="email"
-                defaultValue="gunapharma.customer@gmail.com"
-                className="mt-1 h-11 w-full rounded-xl border border-border px-3 text-sm text-navy focus:outline-none focus:ring-2 focus:ring-primary"
+                value={profileEmail}
+                disabled={Boolean(user)}
+                onChange={(e) => setProfileDraft((prev) => ({ ...prev, email: e.target.value }))}
+                placeholder="name@example.com"
+                className="mt-1 h-11 w-full rounded-xl border border-border px-3 text-sm text-navy disabled:bg-slate-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
           <button
             type="button"
-            className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover transition-colors"
+            disabled={savingProfile}
+            onClick={handleSaveProfile}
+            className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover transition-colors disabled:opacity-60"
           >
-            Save Changes
+            {savingProfile ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
       )}

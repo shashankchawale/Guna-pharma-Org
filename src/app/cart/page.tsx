@@ -37,6 +37,7 @@ export default function CartPage() {
   const [loading, setLoading] = React.useState(false);
   const [placed, setPlaced] = React.useState(false);
   const [orderNumber, setOrderNumber] = React.useState('');
+  const [waOrderUrl, setWaOrderUrl] = React.useState('');
 
   // Customer Details Form State
   const [fullName, setFullName] = React.useState('');
@@ -83,20 +84,24 @@ export default function CartPage() {
     };
   }, []);
 
-  const handleApplyCoupon = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const applyCouponCode = (code: string) => {
     setCouponError(null);
-    const clean = couponInput.trim().toUpperCase();
+    const clean = code.trim().toUpperCase();
     if (!clean) return;
 
     if (clean === 'SAVE10' || clean === 'GUNA10' || clean === 'FIT10' || clean === 'WELCOME10') {
       setAppliedCoupon(clean);
+      setCouponInput(clean);
       try {
         localStorage.setItem('guna_active_coupon', clean);
       } catch {}
     } else {
       setCouponError('Invalid coupon code. Try SAVE10 for 10% OFF.');
     }
+  };
+
+  const handleApplyCoupon = () => {
+    applyCouponCode(couponInput);
   };
 
   const handleRemoveCoupon = () => {
@@ -110,7 +115,9 @@ export default function CartPage() {
 
   const subtotal = getSubtotal();
   const discountAmount = appliedCoupon ? Math.round(subtotal * 0.1 * 100) / 100 : 0;
-  const shippingFee = subtotal >= 499 ? 0 : items.length ? 49 : 0;
+  const freeThreshold = brandConfig.freeDeliveryThreshold;
+  const baseShippingFee = 9.99;
+  const shippingFee = subtotal >= freeThreshold ? 0 : items.length ? baseShippingFee : 0;
   const grandTotal = Math.max(0, subtotal - discountAmount + shippingFee);
   const requiresPrescription = items.some((i) => i.product.requires_prescription);
 
@@ -171,7 +178,10 @@ export default function CartPage() {
           unit_price: item.product.selling_price,
           requires_prescription: item.product.requires_prescription || false,
         }));
-        await supabase.from('order_items').insert(itemsPayload);
+        const { error: itemsError } = await supabase.from('order_items').insert(itemsPayload);
+        if (itemsError) {
+          console.warn('Supabase order items save note:', itemsError.message);
+        }
       }
 
       // 3. Add to local orders store for immediate tracking
@@ -246,6 +256,7 @@ export default function CartPage() {
         (notes ? `*Notes:* ${notes}\n` : '');
 
       const waUrl = `https://wa.me/${brandConfig.contact.whatsapp}?text=${encodeURIComponent(waMessage)}`;
+      setWaOrderUrl(waUrl);
 
       // Send Resend order confirmation email asynchronously
       if (email) {
@@ -264,6 +275,7 @@ export default function CartPage() {
             subtotal,
             shipping: shippingFee,
             total: grandTotal,
+            currencySymbol: brandConfig.currencySymbol,
             shippingAddress: {
               address1,
               address2,
@@ -278,10 +290,15 @@ export default function CartPage() {
       }
 
       clearCart();
+      setAppliedCoupon(null);
+      setCouponInput('');
+      try {
+        localStorage.removeItem('guna_active_coupon');
+      } catch {}
       setPlaced(true);
 
       // Open WhatsApp in new tab
-      window.open(waUrl, '_blank');
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
       console.error('Order checkout error:', err);
       clearCart();
@@ -307,6 +324,17 @@ export default function CartPage() {
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+          {waOrderUrl && (
+            <a
+              href={waOrderUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-6 py-3 font-semibold text-white shadow-soft hover:bg-[#20bd5c] transition-colors"
+            >
+              <MessageCircle className="h-4 w-4 fill-current" />
+              <span>Send Order on WhatsApp</span>
+            </a>
+          )}
           <Link
             href={`/track-order?id=${orderNumber}`}
             className="rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow-soft hover:bg-primary-hover transition-colors"
@@ -458,7 +486,7 @@ export default function CartPage() {
               <div className="flex justify-between items-center">
                 <div>
                   <span>Shipping</span>
-                  <p className="text-[11px] text-gray-400">Shipping starts at {formatPrice(49)} (Free over {formatPrice(499)})</p>
+                  <p className="text-[11px] text-gray-400">Shipping starts at {formatPrice(baseShippingFee)} (Free over {formatPrice(freeThreshold)})</p>
                 </div>
                 <span className="font-bold text-navy">{shippingFee ? formatPrice(shippingFee) : 'Free'}</span>
               </div>
@@ -466,7 +494,7 @@ export default function CartPage() {
               {/* Promo code input section */}
               <div className="pt-2 border-t border-border/60">
                 {!appliedCoupon ? (
-                  <form onSubmit={handleApplyCoupon} className="space-y-1.5">
+                  <div className="space-y-1.5">
                     <div className="flex items-center gap-2">
                       <div className="relative flex-1">
                         <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
@@ -474,12 +502,19 @@ export default function CartPage() {
                           type="text"
                           value={couponInput}
                           onChange={(e) => setCouponInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleApplyCoupon();
+                            }
+                          }}
                           placeholder="Coupon Code (e.g. SAVE10)"
                           className="w-full h-9 pl-8 pr-2 rounded-lg border border-border text-xs uppercase font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       </div>
                       <button
-                        type="submit"
+                        type="button"
+                        onClick={handleApplyCoupon}
                         className="h-9 px-3 rounded-lg bg-[#005AD2] text-xs font-bold text-white hover:bg-blue-700 transition-colors cursor-pointer"
                       >
                         Apply
@@ -489,9 +524,9 @@ export default function CartPage() {
                       <p className="text-[11px] text-rose-600 font-medium">{couponError}</p>
                     )}
                     <p className="text-[10px] text-gray-400">
-                      Use code <button type="button" onClick={() => { setCouponInput('SAVE10'); setAppliedCoupon('SAVE10'); }} className="font-bold text-primary underline">SAVE10</button> to get 10% OFF
+                      Use code <button type="button" onClick={() => applyCouponCode('SAVE10')} className="font-bold text-primary underline cursor-pointer">SAVE10</button> to get 10% OFF
                     </p>
-                  </form>
+                  </div>
                 ) : (
                   <div className="flex items-center justify-between bg-blue-50/70 border border-blue-200 rounded-xl px-3 py-2 text-xs">
                     <div className="flex items-center gap-1.5 text-blue-900 font-bold">

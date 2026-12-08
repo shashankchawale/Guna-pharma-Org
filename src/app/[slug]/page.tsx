@@ -4,14 +4,6 @@ import { notFound } from 'next/navigation';
 import { getAppBaseUrl } from '@/lib/seo';
 
 const pages: Record<string, { title: string; text: string }> = {
-  about: {
-    title: 'About GUNA PHARMA',
-    text: 'We make everyday health and beauty shopping clearer, more convenient, and more trustworthy with genuine pharmaceutical formulations and verified skincare essentials.',
-  },
-  contact: {
-    title: 'Contact us',
-    text: 'Our support team and pharmacist support desk are here to help with product and order questions.',
-  },
   faq: {
     title: 'Frequently asked questions',
     text: 'Find answers about deliveries, returns, prescriptions, international transit, and ordering with GUNA PHARMA. For specific dosage or clinical inquiries, our licensed pharmacists are on standby.',

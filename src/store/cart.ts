@@ -42,13 +42,21 @@ export const useCartStore = create<CartState>()(
       estimatedDeliveryDays: 0,
 
       addItem: (product: Product, quantity = 1) => {
+        const maxStock =
+          typeof product.stock_quantity === 'number' && Number.isFinite(product.stock_quantity)
+            ? Math.max(0, product.stock_quantity)
+            : 50;
+        if (product.is_available === false || maxStock <= 0) {
+          return;
+        }
+        const safeQty = Math.max(1, Math.min(quantity, maxStock));
         const items = get().items;
         const existingItem = items.find((item) => item.product_id === product.id);
 
         if (existingItem) {
           const newQuantity = Math.min(
-            existingItem.quantity + quantity,
-            product.stock_quantity
+            existingItem.quantity + safeQty,
+            maxStock
           );
           set({
             items: items.map((item) =>
@@ -59,7 +67,7 @@ export const useCartStore = create<CartState>()(
           const newItem: CartItem = {
             id: `${product.id}-${Date.now()}`,
             product_id: product.id,
-            quantity: Math.min(quantity, product.stock_quantity),
+            quantity: safeQty,
             product,
             added_at: new Date().toISOString(),
           };
@@ -77,13 +85,17 @@ export const useCartStore = create<CartState>()(
           return;
         }
         const item = get().items.find((i) => i.product_id === productId);
-        if (item && quantity <= item.product.stock_quantity) {
-          set({
-            items: get().items.map((i) =>
-              i.product_id === productId ? { ...i, quantity } : i
-            ),
-          });
-        }
+        if (!item) return;
+        const maxStock =
+          typeof item.product.stock_quantity === 'number' && Number.isFinite(item.product.stock_quantity)
+            ? Math.max(1, item.product.stock_quantity)
+            : 50;
+        const clampedQty = Math.min(quantity, maxStock);
+        set({
+          items: get().items.map((i) =>
+            i.product_id === productId ? { ...i, quantity: clampedQty } : i
+          ),
+        });
       },
 
       clearCart: () => {

@@ -36,8 +36,14 @@ function ensureDataDir() {
  * Standardize product fields so all catalog properties are present
  */
 export function normalizeProduct(p: any): Product {
-  const mrp = Number(p.mrp || p.price || 299);
-  const sellingPrice = Number(p.selling_price || p.price || mrp);
+  const rawMrp = p.mrp ?? p.price;
+  const parsedMrp = rawMrp !== undefined && rawMrp !== null && rawMrp !== '' ? Number(rawMrp) : 29.99;
+  const mrp = Number.isFinite(parsedMrp) && parsedMrp >= 0 ? parsedMrp : 29.99;
+
+  const rawSelling = p.selling_price ?? p.price;
+  const parsedSelling = rawSelling !== undefined && rawSelling !== null && rawSelling !== '' ? Number(rawSelling) : mrp;
+  const sellingPrice = Number.isFinite(parsedSelling) && parsedSelling >= 0 ? parsedSelling : mrp;
+
   const discount =
     p.discount !== undefined
       ? Number(p.discount)
@@ -110,7 +116,7 @@ export function normalizeProduct(p: any): Product {
     sold_count: Number(p.sold_count ?? 30),
     tags: Array.isArray(p.tags) ? p.tags : [categoryId],
     created_at: p.created_at || new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    updated_at: p.updated_at || new Date().toISOString(),
   };
 }
 
@@ -396,7 +402,6 @@ export function addServerProduct(rawProduct: Product): Product {
     savePersistedDeletedIds(filteredDeleted);
   }
 
-  upsertSupabaseProduct(product).catch(() => {});
   invalidateLiveProductsCache();
 
   return product;
@@ -452,7 +457,6 @@ export function deleteServerProduct(id: string): void {
   );
   saveDatabaseCatalog(filteredDb);
 
-  deleteSupabaseProduct(idStr).catch(() => {});
   invalidateLiveProductsCache();
 }
 

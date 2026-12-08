@@ -316,8 +316,27 @@ function LoginFormContent() {
               {mode === 'signin' && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setErrorMsg('Password reset instructions will be sent to your email.');
+                  onClick={async () => {
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                    const cleanEmail = email.trim();
+                    if (!cleanEmail) {
+                      setErrorMsg('Please enter your email address first to reset your password.');
+                      return;
+                    }
+                    try {
+                      const supabase = createClient();
+                      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+                        redirectTo: `${window.location.origin}/login`,
+                      });
+                      if (error) {
+                        setErrorMsg(error.message);
+                      } else {
+                        setSuccessMsg(`Password reset instructions have been sent to ${cleanEmail}.`);
+                      }
+                    } catch {
+                      setErrorMsg('Unable to send password reset email right now.');
+                    }
                   }}
                   className="text-xs font-semibold text-primary hover:underline"
                 >

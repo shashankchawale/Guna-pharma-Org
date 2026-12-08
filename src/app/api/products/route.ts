@@ -31,20 +31,6 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    if (searchParams.get('action') === 'clear_all') {
-      clearAllProductsCompletely();
-      const subRes = await deleteAllSupabaseProducts();
-      return NextResponse.json(
-        {
-          success: true,
-          count: 0,
-          supabaseDeleted: subRes.success,
-          message: 'All products removed from database and Supabase',
-        },
-        { headers: { 'Cache-Control': 'no-store' } }
-      );
-    }
-
     const cookieHeader = req.cookies.get('guna_deleted_ids')?.value;
     let cookieDeleted: string[] = [];
     if (cookieHeader) {
@@ -81,7 +67,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('Error fetching products:', error);
-    return NextResponse.json({ error: 'Failed to fetch products', details: error?.message, stack: error?.stack }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to fetch products', details: error?.message }, { status: 500 });
   }
 }
 

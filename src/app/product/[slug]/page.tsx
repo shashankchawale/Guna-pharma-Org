@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { AlertTriangle, Check, ChevronRight, ShieldCheck, Star, Truck } from 'lucide-react';
-import { getOrFetchServerProduct, getServerProducts } from '@/lib/server-catalog';
+import { getLiveCatalogProducts, getOrFetchServerProduct, getServerProducts } from '@/lib/server-catalog';
 import { ProductCard } from '@/components/product/product-card';
 import { ProductPrice } from '@/components/product/product-price';
 import { ProductReviews } from '@/components/product/product-reviews';
@@ -97,7 +97,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!product) notFound();
 
   const baseUrl = getAppBaseUrl();
-  const all = getServerProducts();
+  const { products: all } = await getLiveCatalogProducts();
   const related = all
     .filter((item) => item.category_id === product.category_id && item.id !== product.id)
     .slice(0, 4);
@@ -237,7 +237,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           ['Warnings & Precautions', product.warnings],
           ['Storage Instructions', product.storage_instructions],
           ['Manufacturer / Brand Details', product.manufacturer],
-        ].map(([title, content]) => (
+        ]
+          .filter((entry): entry is [string, string] => Boolean(entry[1] && String(entry[1]).trim()))
+          .map(([title, content]) => (
           <details key={title} className="rounded-2xl border border-border bg-white p-4.5 shadow-xs" open={title === 'Description'}>
             <summary className="cursor-pointer font-bold text-sm text-navy hover:text-primary transition-colors">
               {title}

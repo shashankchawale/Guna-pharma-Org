@@ -1,4 +1,15 @@
 import { Resend } from 'resend';
+import { brandConfig } from '@/lib/config';
+
+function escapeHtml(str: string | undefined | null): string {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 // Initialize Resend with API key from environment variable
 const apiKey = process.env.RESEND_API_KEY;
@@ -33,13 +44,13 @@ export interface OrderEmailData {
 }
 
 export function generateOrderConfirmationHtml(data: OrderEmailData): string {
-  const currency = data.currencySymbol || '$';
+  const currency = escapeHtml(data.currencySymbol || brandConfig.currencySymbol || '$');
   const itemsRows = data.items
     .map(
       (item) => `
       <tr>
         <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; font-size: 14px; color: #1E293B;">
-          <strong>${item.name}</strong>
+          <strong>${escapeHtml(item.name)}</strong>
         </td>
         <td style="padding: 12px; border-bottom: 1px solid #E2E8F0; font-size: 14px; color: #64748B; text-align: center;">
           ${item.quantity}
@@ -52,13 +63,24 @@ export function generateOrderConfirmationHtml(data: OrderEmailData): string {
     )
     .join('');
 
+  const safeOrderNumber = escapeHtml(data.orderNumber);
+  const safeCustomerName = escapeHtml(data.customerName || 'Customer');
+  const safeCustomerEmail = escapeHtml(data.customerEmail);
+  const safeAddr1 = escapeHtml(data.shippingAddress.address1);
+  const safeAddr2 = escapeHtml(data.shippingAddress.address2);
+  const safeCity = escapeHtml(data.shippingAddress.city);
+  const safeState = escapeHtml(data.shippingAddress.state);
+  const safePostalCode = escapeHtml(data.shippingAddress.postalCode);
+  const safeCountry = escapeHtml(data.shippingAddress.country);
+  const safePaymentMethod = escapeHtml(data.paymentMethod.toUpperCase());
+
   return `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Order Confirmation #${data.orderNumber} - GUNA PHARMA</title>
+  <title>Order Confirmation #${safeOrderNumber} - GUNA PHARMA</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #F8FAFC; margin: 0; padding: 24px 12px; color: #0F172A;">
   <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border-radius: 16px; overflow: hidden; border: 1px solid #E2E8F0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
@@ -68,13 +90,13 @@ export function generateOrderConfirmationHtml(data: OrderEmailData): string {
       <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: 0.5px;">GUNA PHARMA</h1>
       <p style="margin: 6px 0 0; font-size: 13px; color: #BFDBFE; font-weight: 500;">GLOBAL HEALTHCARE & PHARMACEUTICAL EXPORT</p>
       <div style="margin-top: 18px; display: inline-block; background-color: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 9999px; padding: 6px 18px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px;">
-        ORDER CONFIRMED: #${data.orderNumber}
+        ORDER CONFIRMED: #${safeOrderNumber}
       </div>
     </div>
 
     <!-- Body -->
     <div style="padding: 28px 24px;">
-      <h2 style="font-size: 18px; font-weight: 700; color: #0F172A; margin: 0 0 8px;">Hello ${data.customerName || 'Customer'},</h2>
+      <h2 style="font-size: 18px; font-weight: 700; color: #0F172A; margin: 0 0 8px;">Hello ${safeCustomerName},</h2>
       <p style="font-size: 14px; line-height: 1.6; color: #475569; margin: 0 0 24px;">
         Thank you for ordering with GUNA PHARMA. We have successfully received your order. Our dispensing pharmacy team is reviewing the prescription and preparing your package for worldwide express dispatch.
       </p>
@@ -116,20 +138,20 @@ export function generateOrderConfirmationHtml(data: OrderEmailData): string {
       <div style="background-color: #F8FAFC; border-radius: 12px; border: 1px solid #E2E8F0; padding: 18px; margin-bottom: 24px;">
         <h3 style="margin: 0 0 10px; font-size: 14px; font-weight: 700; color: #0F172A; text-transform: uppercase;">Shipping Address</h3>
         <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #475569;">
-          ${data.customerName}<br>
-          ${data.shippingAddress.address1}${data.shippingAddress.address2 ? `, ${data.shippingAddress.address2}` : ''}<br>
-          ${data.shippingAddress.city}${data.shippingAddress.state ? `, ${data.shippingAddress.state}` : ''} ${data.shippingAddress.postalCode || ''}<br>
-          ${data.shippingAddress.country}
+          ${safeCustomerName}<br>
+          ${safeAddr1}${safeAddr2 ? `, ${safeAddr2}` : ''}<br>
+          ${safeCity}${safeState ? `, ${safeState}` : ''} ${safePostalCode}<br>
+          ${safeCountry}
         </p>
         <p style="margin: 10px 0 0; font-size: 12px; color: #64748B;">
-          <strong>Payment Method:</strong> ${data.paymentMethod.toUpperCase()} | <strong>Carrier:</strong> Express Air Worldwide
+          <strong>Payment Method:</strong> ${safePaymentMethod} | <strong>Carrier:</strong> Express Air Worldwide
         </p>
       </div>
 
       <!-- Support CTA -->
       <div style="text-align: center; padding: 16px; background-color: #EFF6FF; border-radius: 12px; border: 1px solid #BFDBFE;">
         <p style="margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #1E40AF;">Have a question about your order or prescription?</p>
-        <a href="https://wa.me/918349488349" style="display: inline-block; background-color: #25D366; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 10px 20px; border-radius: 9999px;">
+        <a href="https://wa.me/${brandConfig.contact.whatsapp}" style="display: inline-block; background-color: #25D366; color: #FFFFFF; font-size: 13px; font-weight: 700; text-decoration: none; padding: 10px 20px; border-radius: 9999px;">
           Chat on WhatsApp Support
         </a>
       </div>
@@ -139,7 +161,7 @@ export function generateOrderConfirmationHtml(data: OrderEmailData): string {
     <!-- Footer -->
     <div style="background-color: #F1F5F9; padding: 20px 24px; text-align: center; font-size: 11px; color: #64748B; border-top: 1px solid #E2E8F0;">
       <p style="margin: 0 0 4px;">GUNA PHARMA &bull; Certified Global Pharmaceutical Exporter</p>
-      <p style="margin: 0;">This email was sent to ${data.customerEmail} regarding your order #${data.orderNumber}.</p>
+      <p style="margin: 0;">This email was sent to ${safeCustomerEmail} regarding your order #${safeOrderNumber}.</p>
     </div>
 
   </div>

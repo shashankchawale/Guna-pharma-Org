@@ -1,6 +1,7 @@
 'use client';
 
 import { createPortal } from 'react-dom';
+import Image from 'next/image';
 import Link from 'next/link';
 import { Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { useCartStore } from '@/store/cart';
@@ -52,10 +53,23 @@ export function CartDrawer() {
             </div>
           ) : (
             <div className="space-y-4">
-              {items.map((item) => (
+              {items.map((item) => {
+                const imgUrl = item.product.thumbnail_url || item.product.image_url || item.product.images?.[0];
+                return (
                 <div key={item.id} className="flex gap-3 border-b border-border pb-4">
-                  <div className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-primary-light text-2xl">
-                    🧴
+                  <div className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary-light text-2xl border border-border/60">
+                    {imgUrl ? (
+                      <Image
+                        src={imgUrl}
+                        alt={item.product.name}
+                        fill
+                        sizes="64px"
+                        className="object-contain p-1"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <span>🧴</span>
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 text-sm font-semibold text-navy">{item.product.name}</p>
@@ -86,7 +100,8 @@ export function CartDrawer() {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

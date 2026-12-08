@@ -202,9 +202,10 @@ export async function deleteSupabaseProduct(id: string): Promise<{ success: bool
     const { error: err1 } = await supabase.from('products').delete().eq('id', idTrimmed);
     const { error: err2 } = await supabase.from('products').delete().eq('slug', idTrimmed);
 
-    if (err1 && err2) {
-      console.warn('Could not delete from Supabase products:', err1.message || err2.message);
-      return { success: false, error: err1.message || err2.message };
+    if (err1 || err2) {
+      const msg = err1?.message || err2?.message;
+      console.warn('Could not delete from Supabase products:', msg);
+      return { success: false, error: msg };
     }
     return { success: true };
   } catch (err: any) {
@@ -234,6 +235,9 @@ export async function syncAllProductsToSupabase(products: Product[]): Promise<{
   error?: string;
 }> {
   try {
+    if (!products || products.length === 0) {
+      return { success: true, syncedCount: 0 };
+    }
     const supabase = getSupabaseClient();
     const rows = products.map((product) => ({
       id: product.id,

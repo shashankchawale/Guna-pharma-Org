@@ -12,7 +12,7 @@ const footerLinks = {
     { label: 'All Products', href: '/catalog' },
     { label: 'Skincare & Cosmetics', href: '/catalog?category=skincare' },
     { label: 'Medicines & Wellness', href: '/catalog?category=medicines' },
-    { label: 'Vitamins & Supplements', href: '/catalog?category=vitamins' },
+    { label: 'Vitamins & Supplements', href: '/catalog?category=wellness' },
     { label: 'Best Sellers', href: '/catalog?sort=popular' },
     { label: 'New Arrivals', href: '/catalog?sort=newest' },
     { label: 'Offers & Deals', href: '/offers' },
@@ -53,10 +53,20 @@ export function Footer() {
   const [newsletterEmail, setNewsletterEmail] = React.useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = React.useState(false);
 
-  const handleNewsletterSubmit = (e: React.FormEvent) => {
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newsletterEmail.trim()) return;
+    const email = newsletterEmail.trim();
+    if (!email) return;
     setNewsletterSubscribed(true);
+    try {
+      await fetch('/api/newsletter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+    } catch {
+      // Keep confirmation state for user experience
+    }
   };
 
   return (

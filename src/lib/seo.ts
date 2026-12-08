@@ -1,4 +1,5 @@
 import type { Product } from '@/types';
+import { brandConfig } from '@/lib/config';
 
 /**
  * Resolves the canonical base URL for SEO metadata and structured data
@@ -49,8 +50,8 @@ export function buildProductSchema(product: Product, baseUrl: string) {
     offers: {
       '@type': 'Offer',
       url: canonicalUrl,
-      priceCurrency: 'INR',
-      price: product.selling_price || product.mrp || 299,
+      priceCurrency: brandConfig.currency,
+      price: product.selling_price ?? product.mrp ?? 29.99,
       priceValidUntil: '2027-12-31',
       itemCondition: 'https://schema.org/NewCondition',
       availability: (product.stock_quantity ?? 50) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',

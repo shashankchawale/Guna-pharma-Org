@@ -16,10 +16,14 @@ export function ProductPrice({ sellingPrice, mrp, discountPercent }: ProductPric
       <strong suppressHydrationWarning className="text-3xl font-extrabold text-navy">
         {formatPrice(sellingPrice)}
       </strong>
-      <span suppressHydrationWarning className="mb-1 text-base text-gray-400 line-through">
-        {formatPrice(mrp)}
-      </span>
-      <span className="mb-1 text-sm font-bold text-success">{discountPercent}% off</span>
+      {mrp > sellingPrice && (
+        <span suppressHydrationWarning className="mb-1 text-base text-gray-400 line-through">
+          {formatPrice(mrp)}
+        </span>
+      )}
+      {discountPercent > 0 && (
+        <span className="mb-1 text-sm font-bold text-success">{discountPercent}% off</span>
+      )}
     </div>
   );
 }

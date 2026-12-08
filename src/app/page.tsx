@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, ClipboardCheck, FileText, Globe2, PackageCheck, ShieldCheck, Truck } from 'lucide-react';
 import { cookies } from 'next/headers';
-import { getServerProducts } from '@/lib/server-catalog';
+import { getLiveCatalogProducts } from '@/lib/server-catalog';
 import { HeroSlider } from '@/components/home/hero-slider';
 import { CustomerTestimonials } from '@/components/home/customer-testimonials';
 import { FeaturedProducts } from '@/components/home/featured-products';
@@ -27,7 +27,7 @@ export default async function HomePage() {
       if (Array.isArray(parsed)) cookieDeletedIds = parsed;
     } catch {}
   }
-  const initialProducts = getServerProducts(cookieDeletedIds);
+  const { products: initialProducts } = await getLiveCatalogProducts(cookieDeletedIds);
   return <>
     {/* Hero Poster Banner - Reference Style */}
     <section className="relative overflow-hidden bg-gradient-to-r from-[#005AD2] via-[#0066E8] to-[#004BB8] text-white">

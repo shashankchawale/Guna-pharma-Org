@@ -1088,18 +1088,12 @@ export default function AdminDashboardPage() {
       updated_at: new Date().toISOString(),
     };
 
-    storeAddProduct(newProduct);
-    setIsAddModalOpen(false);
     const addedProductName = formName;
+    setIsAddModalOpen(false);
     setFormName('');
     setFormImages([]);
 
-    fetch('/api/products', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newProduct),
-    })
-      .then((r) => r.json())
+    storeAddProduct(newProduct)
       .then((resData) => {
         if (resData?.supabaseSynced) {
           showToast(`Product '${addedProductName}' saved with ${allImages.length} photo(s) & synced to Supabase!`);
@@ -1169,18 +1163,12 @@ export default function AdminDashboardPage() {
       updated_at: new Date().toISOString(),
     };
 
-    storeUpdateProduct(updatedProduct);
-    setIsEditModalOpen(false);
     const updatedProductName = formName;
+    setIsEditModalOpen(false);
     setEditingProduct(null);
     setFormImages([]);
 
-    fetch('/api/products', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedProduct),
-    })
-      .then((r) => r.json())
+    storeUpdateProduct(updatedProduct)
       .then((resData) => {
         if (resData?.supabaseSynced) {
           showToast(`Product '${updatedProductName}' updated & synced to Supabase!`);
@@ -1200,11 +1188,7 @@ export default function AdminDashboardPage() {
     const target = deletingProduct;
     setIsDeleteModalOpen(false);
     setDeletingProduct(null);
-    storeDeleteProduct(target.id);
-    if (target.slug && target.slug !== target.id) {
-      storeDeleteProduct(target.slug);
-    }
-    fetch(`/api/products?id=${encodeURIComponent(target.id)}`, { method: 'DELETE' })
+    storeDeleteProduct(target.id)
       .then(() => {
         showToast(`Product '${target.name}' deleted from catalog and Supabase.`);
         checkSupabaseStatus();
@@ -1498,7 +1482,9 @@ export default function AdminDashboardPage() {
                 localStorage.removeItem('guna_admin_authorized');
                 sessionStorage.removeItem('guna_admin_authorized');
                 document.cookie = 'guna_admin_session=; path=/; max-age=0';
+                document.cookie = 'guna_admin_authorized=; path=/; max-age=0';
               }
+              setInlineAuthorized(false);
               signOut();
               router.replace('/admin/login');
             }}

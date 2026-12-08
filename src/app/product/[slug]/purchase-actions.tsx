@@ -16,12 +16,20 @@ export function AddToCart({ product }: { product: Product }) {
   const mounted = useIsMounted();
   const isFav = mounted ? isInWishlist(product.id) : false;
 
+  const maxStock =
+    typeof product.stock_quantity === 'number' && Number.isFinite(product.stock_quantity)
+      ? Math.max(0, product.stock_quantity)
+      : 50;
+  const isOutOfStock = product.is_available === false || maxStock <= 0;
+
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3">
       {/* Quantity Selector */}
       <div className="flex h-12 items-center rounded-xl border border-border bg-white shadow-xs">
         <button
-          className="grid h-full w-11 place-items-center text-gray-600 hover:text-navy hover:bg-gray-50 rounded-l-xl transition-colors cursor-pointer"
+          type="button"
+          disabled={isOutOfStock}
+          className="grid h-full w-11 place-items-center text-gray-600 hover:text-navy hover:bg-gray-50 rounded-l-xl transition-colors cursor-pointer disabled:opacity-40"
           onClick={() => setQuantity((value) => Math.max(1, value - 1))}
           aria-label="Decrease quantity"
         >
@@ -29,8 +37,10 @@ export function AddToCart({ product }: { product: Product }) {
         </button>
         <span className="w-8 text-center font-bold text-navy text-sm">{quantity}</span>
         <button
-          className="grid h-full w-11 place-items-center text-gray-600 hover:text-navy hover:bg-gray-50 rounded-r-xl transition-colors cursor-pointer"
-          onClick={() => setQuantity((value) => Math.min(product.stock_quantity, value + 1))}
+          type="button"
+          disabled={isOutOfStock}
+          className="grid h-full w-11 place-items-center text-gray-600 hover:text-navy hover:bg-gray-50 rounded-r-xl transition-colors cursor-pointer disabled:opacity-40"
+          onClick={() => setQuantity((value) => Math.min(maxStock, value + 1))}
           aria-label="Increase quantity"
         >
           <Plus className="h-4 w-4" />
@@ -39,21 +49,25 @@ export function AddToCart({ product }: { product: Product }) {
 
       {/* Add To Cart Button */}
       <button
-        className="flex h-12 flex-1 min-w-[140px] items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-white hover:bg-primary-hover shadow-sm transition-all cursor-pointer active:scale-98"
+        type="button"
+        disabled={isOutOfStock}
+        className="flex h-12 flex-1 min-w-[140px] items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-white hover:bg-primary-hover shadow-sm transition-all cursor-pointer active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed"
         onClick={() => addItem(product, quantity)}
       >
         <ShoppingCart className="h-5 w-5" />
-        <span>Add to cart</span>
+        <span>{isOutOfStock ? 'Out of stock' : 'Add to cart'}</span>
       </button>
 
       {/* Buy Now Button */}
-      <Link
-        href="/checkout"
-        onClick={() => addItem(product, quantity)}
-        className="flex h-12 items-center justify-center rounded-xl border border-primary px-5 font-bold text-primary hover:bg-primary-light transition-colors shadow-xs"
-      >
-        Buy now
-      </Link>
+      {!isOutOfStock && (
+        <Link
+          href="/checkout"
+          onClick={() => addItem(product, quantity)}
+          className="flex h-12 items-center justify-center rounded-xl border border-primary px-5 font-bold text-primary hover:bg-primary-light transition-colors shadow-xs"
+        >
+          Buy now
+        </Link>
+      )}
 
       {/* Wishlist Toggle Button */}
       <motion.button

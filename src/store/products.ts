@@ -68,9 +68,9 @@ interface ProductsState {
 
   // Actions
   setProducts: (products: Product[]) => void;
-  addProduct: (product: Product) => void;
-  updateProduct: (product: Product) => void;
-  deleteProduct: (id: string) => void;
+  addProduct: (product: Product) => Promise<{ supabaseSynced?: boolean; supabaseError?: string } | void>;
+  updateProduct: (product: Product) => Promise<{ supabaseSynced?: boolean; supabaseError?: string } | void>;
+  deleteProduct: (id: string) => Promise<{ supabaseDeleted?: boolean } | void>;
   restoreProduct: (id: string) => void;
   resetDeletedProducts: () => void;
   clearAllProducts: () => Promise<void>;
@@ -132,7 +132,7 @@ export const useProductsStore = create<ProductsState>()(
 
       clearError: () => set({ error: null }),
 
-      addProduct: (newProduct: Product) => {
+      addProduct: async (newProduct: Product) => {
         set((state) => {
           const newIdLower = (newProduct.id || '').toLowerCase();
           const newSlugLower = (newProduct.slug || '').toLowerCase();
@@ -161,14 +161,19 @@ export const useProductsStore = create<ProductsState>()(
 
         lastSyncTimestamp = 0;
         // Sync to API route
-        fetch('/api/products', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newProduct),
-        }).catch((err) => console.warn('Product sync to API error:', err));
+        try {
+          const res = await fetch('/api/products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newProduct),
+          });
+          return await res.json();
+        } catch (err) {
+          console.warn('Product sync to API error:', err);
+        }
       },
 
-      updateProduct: (updatedProduct: Product) => {
+      updateProduct: async (updatedProduct: Product) => {
         set((state) => ({
           products: state.products.map((p) =>
             p.id === updatedProduct.id || p.slug === updatedProduct.slug
@@ -178,14 +183,19 @@ export const useProductsStore = create<ProductsState>()(
         }));
 
         lastSyncTimestamp = 0;
-        fetch('/api/products', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updatedProduct),
-        }).catch((err) => console.warn('Product update API error:', err));
+        try {
+          const res = await fetch('/api/products', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updatedProduct),
+          });
+          return await res.json();
+        } catch (err) {
+          console.warn('Product update API error:', err);
+        }
       },
 
-      deleteProduct: (productId: string) => {
+      deleteProduct: async (productId: string) => {
         const trimmed = (productId || '').trim();
         const lower = trimmed.toLowerCase();
 
@@ -237,9 +247,14 @@ export const useProductsStore = create<ProductsState>()(
 
         lastSyncTimestamp = 0;
         // Also notify server API route
-        fetch(`/api/products?id=${encodeURIComponent(trimmed)}`, {
-          method: 'DELETE',
-        }).catch((err) => console.warn('Product delete API error:', err));
+        try {
+          const res = await fetch(`/api/products?id=${encodeURIComponent(trimmed)}`, {
+            method: 'DELETE',
+          });
+          return await res.json();
+        } catch (err) {
+          console.warn('Product delete API error:', err);
+        }
       },
 
       restoreProduct: (productId: string) => {

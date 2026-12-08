@@ -22,7 +22,6 @@ import {
   Gift,
   Image as ImageIcon,
   Inbox,
-  KeyRound,
   Link2,
   Copy,
   Check,
@@ -270,15 +269,18 @@ export default function AdminDashboardPage() {
       return (
         localStorage.getItem('guna_admin_authorized') === 'true' ||
         sessionStorage.getItem('guna_admin_authorized') === 'true' ||
-        document.cookie.includes('guna_admin_session=gunapharma4')
+        document.cookie.includes('guna_admin_session=gunapharma4') ||
+        document.cookie.includes('guna_admin_authorized=true')
       );
     },
     () => false
   );
 
-  // Inline unlock state so the owner can login instantly from /admin directly
+  // Inline unlock state so authorized admins can login directly from /admin
   const [inlineAuthorized, setInlineAuthorized] = React.useState(false);
+  const [inlineEmailInput, setInlineEmailInput] = React.useState('');
   const [inlinePasswordInput, setInlinePasswordInput] = React.useState('');
+  const [inlineLoginLoading, setInlineLoginLoading] = React.useState(false);
   const [inlineLoginError, setInlineLoginError] = React.useState<string | null>(null);
 
   const isAdminAuthorized = React.useMemo(() => {
@@ -1355,42 +1357,54 @@ export default function AdminDashboardPage() {
 
   // Render Inline Verification & Access Unlock if not signed in yet
   if (!isAdminAuthorized) {
-    const handleUnlockSubmit = (e: React.FormEvent) => {
+    const handleUnlockSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
       setInlineLoginError(null);
-      const clean = inlinePasswordInput.trim();
-      if (
-        clean === 'pharma@132' ||
-        clean.toLowerCase() === 'pharma@132' ||
-        clean === 'gunapharma4' ||
-        clean === 'admin123'
-      ) {
+      const cleanEmail = inlineEmailInput.trim().toLowerCase();
+      const cleanPassword = inlinePasswordInput.trim();
+      if (!cleanEmail || !cleanPassword) {
+        setInlineLoginError('Please enter both administrator email and password.');
+        return;
+      }
+
+      setInlineLoginLoading(true);
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          setInlineLoginError(data.error || 'Access Denied: Invalid administrator email or password.');
+          setInlineLoginLoading(false);
+          return;
+        }
+
         if (typeof window !== 'undefined') {
           try {
             localStorage.setItem('guna_admin_authorized', 'true');
+            localStorage.setItem('guna_admin_email', cleanEmail);
             sessionStorage.setItem('guna_admin_authorized', 'true');
           } catch {}
           document.cookie = 'guna_admin_session=gunapharma4; path=/; max-age=2592000; SameSite=Lax';
           document.cookie = 'guna_admin_authorized=true; path=/; max-age=2592000; SameSite=Lax';
         }
+        setUser({
+          id: data.user?.id || 'admin-gunapharma-verified',
+          email: cleanEmail,
+          aud: 'authenticated',
+          created_at: new Date().toISOString(),
+          app_metadata: { role: 'admin' },
+          user_metadata: { full_name: 'GUNA PHARMA Admin', role: 'admin' },
+        } as unknown as typeof user);
         setInlineAuthorized(true);
         showToast('Administrator authorized! Welcome back.');
-      } else {
-        setInlineLoginError('Invalid password. (Default is: pharma@132)');
+      } catch {
+        setInlineLoginError('Unable to verify credentials. Please try again.');
+      } finally {
+        setInlineLoginLoading(false);
       }
-    };
-
-    const handleQuickOwnerUnlock = () => {
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('guna_admin_authorized', 'true');
-          sessionStorage.setItem('guna_admin_authorized', 'true');
-        } catch {}
-        document.cookie = 'guna_admin_session=gunapharma4; path=/; max-age=2592000; SameSite=Lax';
-        document.cookie = 'guna_admin_authorized=true; path=/; max-age=2592000; SameSite=Lax';
-      }
-      setInlineAuthorized(true);
-      showToast('Owner access granted! Welcome back.');
     };
 
     return (
@@ -1401,7 +1415,7 @@ export default function AdminDashboardPage() {
           </div>
           <h1 className="text-2xl font-black text-navy">Administrator Verification</h1>
           <p className="mt-1 text-xs text-gray-500">
-            Enter your password to unlock the GUNA PHARMA management portal.
+            Enter your administrator credentials to unlock the GUNA PHARMA management portal.
           </p>
 
           {inlineLoginError && (
@@ -1413,6 +1427,23 @@ export default function AdminDashboardPage() {
           <form onSubmit={handleUnlockSubmit} className="mt-5 space-y-3.5 text-left">
             <div>
               <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
+                Admin Email
+              </label>
+              <div className="relative">
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <input
+                  type="email"
+                  required
+                  value={inlineEmailInput}
+                  onChange={(e) => setInlineEmailInput(e.target.value)}
+                  placeholder="Enter administrator email"
+                  className="w-full h-11 pl-10 pr-4 rounded-xl border border-border text-sm text-navy focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
                 Admin Password
               </label>
               <div className="relative">
@@ -1422,7 +1453,7 @@ export default function AdminDashboardPage() {
                   required
                   value={inlinePasswordInput}
                   onChange={(e) => setInlinePasswordInput(e.target.value)}
-                  placeholder="Enter pharma@132"
+                  placeholder="Enter administrator password"
                   className="w-full h-11 pl-10 pr-4 rounded-xl border border-border text-sm text-navy focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
@@ -1430,38 +1461,13 @@ export default function AdminDashboardPage() {
 
             <button
               type="submit"
-              className="w-full h-11 rounded-xl bg-primary font-bold text-sm text-white shadow-soft hover:bg-primary-hover transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              disabled={inlineLoginLoading}
+              className="w-full h-11 rounded-xl bg-primary font-bold text-sm text-white shadow-soft hover:bg-primary-hover transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               <Lock className="h-4 w-4" />
-              <span>Unlock Admin Panel</span>
+              <span>{inlineLoginLoading ? 'Verifying...' : 'Unlock Admin Panel'}</span>
             </button>
           </form>
-
-          {/* Quick One-Click Owner Login */}
-          <div className="mt-4 pt-4 border-t border-border/80">
-            <button
-              type="button"
-              onClick={handleQuickOwnerUnlock}
-              className="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 font-bold text-xs text-white shadow-xs hover:from-emerald-700 hover:to-teal-700 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Sparkles className="h-4 w-4 text-emerald-200" />
-              <span>⚡ One-Click Owner Sign In (Direct Access)</span>
-            </button>
-          </div>
-
-          {/* Credentials Reminder Box */}
-          <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-[11px] text-gray-600 text-left">
-            <div className="flex items-center gap-1.5 font-bold text-navy mb-1">
-              <KeyRound className="h-3.5 w-3.5 text-primary" />
-              <span>Official Admin Credentials:</span>
-            </div>
-            <p>
-              <strong>ID:</strong> <code className="bg-white px-1.5 py-0.5 rounded border border-gray-200 font-mono text-navy">gunapharma4@gmail.com</code>
-            </p>
-            <p className="mt-1">
-              <strong>Password:</strong> <code className="bg-white px-1.5 py-0.5 rounded border border-gray-200 font-mono text-navy">pharma@132</code>
-            </p>
-          </div>
 
           <div className="mt-5 flex items-center justify-center gap-4 text-xs">
             <Link href="/" className="text-gray-500 hover:text-navy underline">
@@ -1522,10 +1528,12 @@ export default function AdminDashboardPage() {
             onClick={() => {
               if (typeof window !== 'undefined') {
                 localStorage.removeItem('guna_admin_authorized');
+                localStorage.removeItem('guna_admin_email');
                 sessionStorage.removeItem('guna_admin_authorized');
                 document.cookie = 'guna_admin_session=; path=/; max-age=0';
                 document.cookie = 'guna_admin_authorized=; path=/; max-age=0';
               }
+              fetch('/api/admin/login', { method: 'DELETE' }).catch(() => {});
               setInlineAuthorized(false);
               signOut();
               router.replace('/admin/login');

@@ -13,22 +13,15 @@ import {
   Lock,
   Mail,
   ShieldCheck,
-  Sparkles,
-  KeyRound,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/store/auth';
-
-const ADMIN_CREDENTIALS = {
-  email: 'gunapharma4@gmail.com',
-  password: 'pharma@132',
-};
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const { user, setUser, setSession } = useAuthStore();
 
-  const [email, setEmail] = React.useState('gunapharma4@gmail.com');
+  const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
@@ -41,7 +34,8 @@ export default function AdminLoginPage() {
       const isAuthorized =
         localStorage.getItem('guna_admin_authorized') === 'true' ||
         sessionStorage.getItem('guna_admin_authorized') === 'true' ||
-        document.cookie.includes('guna_admin_session=gunapharma4');
+        document.cookie.includes('guna_admin_session=gunapharma4') ||
+        document.cookie.includes('guna_admin_authorized=true');
       if (isAuthorized) {
         router.replace('/admin');
       }
@@ -49,7 +43,7 @@ export default function AdminLoginPage() {
   }, [router]);
 
   // Handle Admin Sign In
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -57,38 +51,43 @@ export default function AdminLoginPage() {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
 
-    // Check if password matches master admin password
-    const isPasswordValid =
-      cleanPassword === 'pharma@132' ||
-      cleanPassword.toLowerCase() === 'pharma@132' ||
-      cleanPassword === 'gunapharma4' ||
-      cleanPassword === 'admin123';
-
-    // Allow gunapharma4@gmail.com, shashankchawale@gmail.com, shashank@gunapharma.com, or any email if password is correct
-    if (!isPasswordValid) {
-      setErrorMsg('Access Denied: Invalid administrator password. (Default is: pharma@132)');
-      setLoading(false);
+    if (!cleanEmail || !cleanPassword) {
+      setErrorMsg('Please enter both administrator email and password.');
       return;
     }
 
     setLoading(true);
-    setSuccessMsg('Administrator credentials verified! Opening Admin Dashboard...');
 
     try {
-      // 1. Authorize session in browser storage and cookie immediately (30-day session)
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || 'Access Denied: Invalid administrator credentials.');
+        setLoading(false);
+        return;
+      }
+
+      setSuccessMsg('Administrator credentials verified! Opening Admin Dashboard...');
+
       if (typeof window !== 'undefined') {
         try {
           localStorage.setItem('guna_admin_authorized', 'true');
+          localStorage.setItem('guna_admin_email', cleanEmail);
           sessionStorage.setItem('guna_admin_authorized', 'true');
         } catch {}
         document.cookie = 'guna_admin_session=gunapharma4; path=/; max-age=2592000; SameSite=Lax';
         document.cookie = 'guna_admin_authorized=true; path=/; max-age=2592000; SameSite=Lax';
       }
 
-      // 2. Set admin user in store
       const adminUser = {
-        id: 'admin-gunapharma-verified',
-        email: cleanEmail || 'gunapharma4@gmail.com',
+        id: data.user?.id || 'admin-gunapharma-verified',
+        email: cleanEmail,
         aud: 'authenticated',
         created_at: new Date().toISOString(),
         app_metadata: { role: 'admin' },
@@ -97,62 +96,31 @@ export default function AdminLoginPage() {
 
       setUser(adminUser);
 
-      // 3. Fire-and-forget Supabase Auth in background (never blocks page transition)
+      // Optional background Supabase Auth sync (non-blocking)
       try {
         const supabase = createClient();
         supabase.auth
           .signInWithPassword({
-            email: 'gunapharma4@gmail.com',
-            password: 'pharma@132',
+            email: cleanEmail,
+            password: cleanPassword,
           })
-          .then(({ data, error }) => {
-            if (!error && data?.session && data?.user) {
-              setUser(data.user);
-              setSession(data.session);
+          .then(({ data: sbData, error }) => {
+            if (!error && sbData?.session && sbData?.user) {
+              setUser(sbData.user);
+              setSession(sbData.session);
             }
           })
           .catch(() => {});
-      } catch (authErr) {
-        console.warn('Supabase auth note:', authErr);
+      } catch {
+        // Non-blocking
       }
 
-      // 4. Guaranteed immediate navigation to /admin
-      router.replace('/admin');
+      window.location.assign('/admin');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Authentication failed.';
       setErrorMsg(msg);
       setLoading(false);
     }
-  };
-
-  const handleQuickOwnerLogin = () => {
-    setEmail('gunapharma4@gmail.com');
-    setPassword('pharma@132');
-    setLoading(true);
-    setSuccessMsg('Owner authorized! Opening dashboard...');
-
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('guna_admin_authorized', 'true');
-        sessionStorage.setItem('guna_admin_authorized', 'true');
-      } catch {}
-      document.cookie = 'guna_admin_session=gunapharma4; path=/; max-age=2592000; SameSite=Lax';
-      document.cookie = 'guna_admin_authorized=true; path=/; max-age=2592000; SameSite=Lax';
-    }
-
-    const adminUser = {
-      id: 'admin-gunapharma-verified',
-      email: 'gunapharma4@gmail.com',
-      aud: 'authenticated',
-      created_at: new Date().toISOString(),
-      app_metadata: { role: 'admin' },
-      user_metadata: { full_name: 'GUNA PHARMA Owner', role: 'admin' },
-    } as unknown as typeof user;
-
-    setUser(adminUser);
-    setTimeout(() => {
-      router.replace('/admin');
-    }, 400);
   };
 
   return (
@@ -205,7 +173,7 @@ export default function AdminLoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="gunapharma4@gmail.com"
+                placeholder="Enter administrator email"
                 className="w-full h-11 rounded-xl border border-border pl-10 pr-4 text-sm text-navy focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -255,34 +223,7 @@ export default function AdminLoginPage() {
           </button>
         </form>
 
-        {/* Quick Owner One-Click Sign In */}
-        <div className="mt-5 pt-5 border-t border-border/80">
-          <button
-            type="button"
-            onClick={handleQuickOwnerLogin}
-            disabled={loading}
-            className="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 font-bold text-xs text-white shadow-xs hover:from-emerald-700 hover:to-teal-700 transition-all flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Sparkles className="h-4 w-4 text-emerald-200" />
-            <span>⚡ One-Click Owner Access (Direct Sign-In)</span>
-          </button>
-        </div>
-
-        {/* Credentials Reminder Box */}
-        <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-[11px] text-gray-600">
-          <div className="flex items-center gap-1.5 font-bold text-navy mb-1">
-            <KeyRound className="h-3.5 w-3.5 text-primary" />
-            <span>Administrator Credentials:</span>
-          </div>
-          <p>
-            <strong>ID / Email:</strong> <code className="bg-white px-1.5 py-0.5 rounded border border-gray-200 font-mono text-navy">gunapharma4@gmail.com</code>
-          </p>
-          <p className="mt-1">
-            <strong>Password:</strong> <code className="bg-white px-1.5 py-0.5 rounded border border-gray-200 font-mono text-navy">pharma@132</code>
-          </p>
-        </div>
-
-        <p className="mt-4 text-center text-[11px] text-gray-400">
+        <p className="mt-5 text-center text-[11px] text-gray-400">
           Strict administrator authorization policy enforced. Access attempts are recorded.
         </p>
       </div>

@@ -2168,7 +2168,7 @@ export default function AdminDashboardPage() {
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 border border-emerald-200">
-                            {product.stock_quantity} in stock
+                            In Stock
                           </span>
                         )}
                       </td>
@@ -2940,7 +2940,7 @@ export default function AdminDashboardPage() {
                       type="text"
                       value={socialForm.facebook}
                       onChange={(e) => setSocialForm({ ...socialForm, facebook: e.target.value })}
-                      placeholder="gunapharma or https://facebook.com/gunapharma"
+                      placeholder="https://www.facebook.com/share/1Ej2Qk5Ftq/?mibextid=wwXIfr"
                       className="w-full h-11 rounded-xl border border-border bg-white px-3.5 text-xs text-navy placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary font-mono"
                     />
                   </div>
@@ -3222,50 +3222,38 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Category *</label>
-                  <select
-                    value={formCategoryId}
-                    onChange={(e) => setFormCategoryId(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy bg-white focus:outline-none focus:ring-2 focus:ring-primary font-medium"
-                  >
-                    <optgroup label="Medicine Categories (13 Categories)">
-                      <option value="erectile-dysfunction">ERECTILE DYSFUNCTION</option>
-                      <option value="steroids">STEROIDS</option>
-                      <option value="anti-anxiety">ANTI ANXIETY</option>
-                      <option value="anti-parasitic">ANTI PARASITIC</option>
-                      <option value="pain-killers">PAIN KILLERS</option>
-                      <option value="sleeping-pills">SLEEPING PILLS</option>
-                      <option value="weight-loss">WEIGHT LOSS</option>
-                      <option value="antibiotics">ANTIBIOTICS</option>
-                      <option value="anti-diabetics">ANTI DIABETICS</option>
-                      <option value="antihypertensive">ANTIHYPERTENSIVE</option>
-                      <option value="human-growth-hormones">HUMAN GROWTH HORMONES</option>
-                      <option value="skin-cream">SKIN CREAM</option>
-                      <option value="antiemetics">ANTIEMETICS</option>
-                    </optgroup>
-                    <optgroup label="Cosmetics & Healthcare">
-                      <option value="skincare">Skincare (Face & Body Care)</option>
-                      <option value="beauty">Beauty Products (Cosmetics & Hair)</option>
-                      <option value="wellness">Wellness Products (Vitamins & Supplements)</option>
-                      <option value="medicines">General Medicines (Other)</option>
-                    </optgroup>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Manufacturer / Brand</label>
-                  <input
-                    type="text"
-                    value={formBrand}
-                    onChange={(e) => setFormBrand(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Category *</label>
+                <select
+                  value={formCategoryId}
+                  onChange={(e) => setFormCategoryId(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy bg-white focus:outline-none focus:ring-2 focus:ring-primary font-medium"
+                >
+                  <optgroup label="Medicine Categories (13 Categories)">
+                    <option value="erectile-dysfunction">ERECTILE DYSFUNCTION</option>
+                    <option value="steroids">STEROIDS</option>
+                    <option value="anti-anxiety">ANTI ANXIETY</option>
+                    <option value="anti-parasitic">ANTI PARASITIC</option>
+                    <option value="pain-killers">PAIN KILLERS</option>
+                    <option value="sleeping-pills">SLEEPING PILLS</option>
+                    <option value="weight-loss">WEIGHT LOSS</option>
+                    <option value="antibiotics">ANTIBIOTICS</option>
+                    <option value="anti-diabetics">ANTI DIABETICS</option>
+                    <option value="antihypertensive">ANTIHYPERTENSIVE</option>
+                    <option value="human-growth-hormones">HUMAN GROWTH HORMONES</option>
+                    <option value="skin-cream">SKIN CREAM</option>
+                    <option value="antiemetics">ANTIEMETICS</option>
+                  </optgroup>
+                  <optgroup label="Cosmetics & Healthcare">
+                    <option value="skincare">Skincare (Face & Body Care)</option>
+                    <option value="beauty">Beauty Products (Cosmetics & Hair)</option>
+                    <option value="wellness">Wellness Products (Vitamins & Supplements)</option>
+                    <option value="medicines">General Medicines (Other)</option>
+                  </optgroup>
+                </select>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">MRP ($) *</label>
                   <input
@@ -3286,17 +3274,6 @@ export default function AdminDashboardPage() {
                     required
                     value={formSellingPrice}
                     onChange={(e) => setFormSellingPrice(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Stock Quantity *</label>
-                  <input
-                    type="number"
-                    required
-                    value={formStock}
-                    onChange={(e) => setFormStock(e.target.value)}
                     className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
@@ -3570,50 +3547,38 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Category *</label>
-                  <select
-                    value={formCategoryId}
-                    onChange={(e) => setFormCategoryId(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy bg-white focus:outline-none focus:ring-2 focus:ring-primary font-medium"
-                  >
-                    <optgroup label="Medicine Categories (13 Categories)">
-                      <option value="erectile-dysfunction">ERECTILE DYSFUNCTION</option>
-                      <option value="steroids">STEROIDS</option>
-                      <option value="anti-anxiety">ANTI ANXIETY</option>
-                      <option value="anti-parasitic">ANTI PARASITIC</option>
-                      <option value="pain-killers">PAIN KILLERS</option>
-                      <option value="sleeping-pills">SLEEPING PILLS</option>
-                      <option value="weight-loss">WEIGHT LOSS</option>
-                      <option value="antibiotics">ANTIBIOTICS</option>
-                      <option value="anti-diabetics">ANTI DIABETICS</option>
-                      <option value="antihypertensive">ANTIHYPERTENSIVE</option>
-                      <option value="human-growth-hormones">HUMAN GROWTH HORMONES</option>
-                      <option value="skin-cream">SKIN CREAM</option>
-                      <option value="antiemetics">ANTIEMETICS</option>
-                    </optgroup>
-                    <optgroup label="Cosmetics & Healthcare">
-                      <option value="skincare">Skincare (Face & Body Care)</option>
-                      <option value="beauty">Beauty Products (Cosmetics & Hair)</option>
-                      <option value="wellness">Wellness Products (Vitamins & Supplements)</option>
-                      <option value="medicines">General Medicines (Other)</option>
-                    </optgroup>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Manufacturer / Brand</label>
-                  <input
-                    type="text"
-                    value={formBrand}
-                    onChange={(e) => setFormBrand(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Category *</label>
+                <select
+                  value={formCategoryId}
+                  onChange={(e) => setFormCategoryId(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy bg-white focus:outline-none focus:ring-2 focus:ring-primary font-medium"
+                >
+                  <optgroup label="Medicine Categories (13 Categories)">
+                    <option value="erectile-dysfunction">ERECTILE DYSFUNCTION</option>
+                    <option value="steroids">STEROIDS</option>
+                    <option value="anti-anxiety">ANTI ANXIETY</option>
+                    <option value="anti-parasitic">ANTI PARASITIC</option>
+                    <option value="pain-killers">PAIN KILLERS</option>
+                    <option value="sleeping-pills">SLEEPING PILLS</option>
+                    <option value="weight-loss">WEIGHT LOSS</option>
+                    <option value="antibiotics">ANTIBIOTICS</option>
+                    <option value="anti-diabetics">ANTI DIABETICS</option>
+                    <option value="antihypertensive">ANTIHYPERTENSIVE</option>
+                    <option value="human-growth-hormones">HUMAN GROWTH HORMONES</option>
+                    <option value="skin-cream">SKIN CREAM</option>
+                    <option value="antiemetics">ANTIEMETICS</option>
+                  </optgroup>
+                  <optgroup label="Cosmetics & Healthcare">
+                    <option value="skincare">Skincare (Face & Body Care)</option>
+                    <option value="beauty">Beauty Products (Cosmetics & Hair)</option>
+                    <option value="wellness">Wellness Products (Vitamins & Supplements)</option>
+                    <option value="medicines">General Medicines (Other)</option>
+                  </optgroup>
+                </select>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">MRP ($) *</label>
                   <input
@@ -3634,17 +3599,6 @@ export default function AdminDashboardPage() {
                     required
                     value={formSellingPrice}
                     onChange={(e) => setFormSellingPrice(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Stock Quantity *</label>
-                  <input
-                    type="number"
-                    required
-                    value={formStock}
-                    onChange={(e) => setFormStock(e.target.value)}
                     className="w-full h-10 rounded-xl border border-border px-3 text-xs text-navy focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>

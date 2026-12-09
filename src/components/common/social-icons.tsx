@@ -14,7 +14,7 @@ export const DEFAULT_SOCIAL_LINKS: SocialLinksConfig = {
   instagram: brandConfig.social.instagram || 'https://www.instagram.com/curespheresglobal?knvt=MWQ3bzdkcGkzZTlzeg%3D%3D&utm_source=qr',
   meta: (brandConfig.social as Record<string, string>).meta || 'https://about.meta.com',
   x: (brandConfig.social as Record<string, string>).x || brandConfig.social.twitter || 'https://x.com/gunapharma',
-  facebook: brandConfig.social.facebook || 'https://facebook.com/gunapharma',
+  facebook: brandConfig.social.facebook || 'https://www.facebook.com/share/1Ej2Qk5Ftq/?mibextid=wwXIfr',
 };
 
 const STORAGE_KEY = 'guna_social_links';
@@ -74,11 +74,15 @@ export function useSocialLinks(): SocialLinksConfig {
             !parsed.instagram || parsed.instagram.includes('gunapharma')
               ? DEFAULT_SOCIAL_LINKS.instagram
               : parsed.instagram;
+          const facebookLink =
+            !parsed.facebook || parsed.facebook.includes('gunapharma')
+              ? DEFAULT_SOCIAL_LINKS.facebook
+              : parsed.facebook;
           setLinks({
             instagram: instagramLink,
             meta: parsed.meta || DEFAULT_SOCIAL_LINKS.meta,
             x: parsed.x || DEFAULT_SOCIAL_LINKS.x,
-            facebook: parsed.facebook || DEFAULT_SOCIAL_LINKS.facebook,
+            facebook: facebookLink,
           });
           return;
         }

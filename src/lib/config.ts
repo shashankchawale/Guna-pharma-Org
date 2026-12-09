@@ -34,7 +34,7 @@ export const brandConfig = {
     instagram: 'https://www.instagram.com/curespheresglobal?knvt=MWQ3bzdkcGkzZTlzeg%3D%3D&utm_source=qr',
     meta: 'https://about.meta.com',
     x: 'https://x.com/gunapharma',
-    facebook: 'https://facebook.com/gunapharma',
+    facebook: 'https://www.facebook.com/share/1Ej2Qk5Ftq/?mibextid=wwXIfr',
     twitter: 'https://x.com/gunapharma',
     youtube: 'https://youtube.com/gunapharma',
   },

@@ -161,7 +161,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="flex flex-col justify-between">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-primary">
-              {product.manufacturer || product.brand_id.replace(/-/g, ' ')}
+              {(typeof product.category === 'object' && product.category?.name
+                ? product.category.name
+                : String(product.category || product.category_id || 'Healthcare')).replace(/-/g, ' ')}
             </p>
             <h1 className="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-navy">
               {product.name}
@@ -236,7 +238,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           ['Directions for Use', product.usage_instructions],
           ['Warnings & Precautions', product.warnings],
           ['Storage Instructions', product.storage_instructions],
-          ['Manufacturer / Brand Details', product.manufacturer],
         ]
           .filter((entry): entry is [string, string] => Boolean(entry[1] && String(entry[1]).trim()))
           .map(([title, content]) => (

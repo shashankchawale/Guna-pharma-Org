@@ -12,7 +12,14 @@ interface FeaturedProductsProps {
 }
 
 export function FeaturedProducts({ initialProducts = [] }: FeaturedProductsProps) {
-  const { products, deletedProductIds, isHydrated, seedFromServer, syncWithServer } = useProductsStore();
+  const {
+    products,
+    deletedProductIds,
+    isHydrated,
+    hasServerSeeded,
+    seedFromServer,
+    syncWithServer,
+  } = useProductsStore();
   const mounted = useIsMounted();
 
   React.useEffect(() => {
@@ -55,7 +62,10 @@ export function FeaturedProducts({ initialProducts = [] }: FeaturedProductsProps
       } catch {}
     }
 
-    const source = mounted && isHydrated ? products : initialProducts;
+    const source =
+      mounted && isHydrated && (initialProducts.length === 0 || hasServerSeeded)
+        ? products
+        : initialProducts;
 
     const filtered = (source || []).filter((p) => {
       const idLower = (p.id || '').trim().toLowerCase();
@@ -70,7 +80,7 @@ export function FeaturedProducts({ initialProducts = [] }: FeaturedProductsProps
 
     const ordered = [...userAdded, ...featuredItems, ...standardItems];
     return ordered.slice(0, 12);
-  }, [mounted, isHydrated, products, initialProducts, deletedProductIds]);
+  }, [mounted, isHydrated, hasServerSeeded, products, initialProducts, deletedProductIds]);
 
   if (displayProducts.length === 0 && mounted) {
     return (
@@ -103,8 +113,8 @@ export function FeaturedProducts({ initialProducts = [] }: FeaturedProductsProps
         </Link>
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6">
-        {displayProducts.map((product) => (
-          <ProductCard key={product.id || product.slug} product={product} />
+        {displayProducts.map((product, index) => (
+          <ProductCard key={product.id || product.slug} product={product} priority={index < 6} />
         ))}
       </div>
     </section>

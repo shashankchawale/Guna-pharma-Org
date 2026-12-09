@@ -204,6 +204,7 @@ export default function WishlistPage() {
                             src={imageUrl}
                             alt={product.name}
                             fill
+                            unoptimized={imageUrl.startsWith('/api/product-image/') || imageUrl.startsWith('data:')}
                             sizes="128px"
                             className="object-contain p-2 group-hover:scale-105 transition-transform duration-300"
                             referrerPolicy="no-referrer"

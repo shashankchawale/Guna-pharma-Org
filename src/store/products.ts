@@ -62,6 +62,7 @@ interface ProductsState {
   products: Product[];
   deletedProductIds: string[];
   isHydrated: boolean;
+  hasServerSeeded: boolean;
   isLoading: boolean;
   error: string | null;
   source: 'supabase' | 'database';
@@ -124,6 +125,7 @@ export const useProductsStore = create<ProductsState>()(
       products: [],
       deletedProductIds: [],
       isHydrated: false,
+      hasServerSeeded: false,
       isLoading: false,
       error: null,
       source: 'database',
@@ -143,7 +145,13 @@ export const useProductsStore = create<ProductsState>()(
           return !deletedSet.has(pIdLower) && !deletedSet.has(pSlugLower);
         });
         lastSyncTimestamp = Date.now();
-        set({ products: active, source: 'supabase', isLoading: false, error: null });
+        set({
+          products: active,
+          source: 'supabase',
+          hasServerSeeded: true,
+          isLoading: false,
+          error: null,
+        });
       },
 
       setIsHydrated: (isHydrated) => set({ isHydrated }),
@@ -400,7 +408,13 @@ export const useProductsStore = create<ProductsState>()(
                 }
               }
               lastSyncTimestamp = Date.now();
-              set({ products: active, source, isLoading: false, error: null });
+              set({
+                products: active,
+                source,
+                hasServerSeeded: true,
+                isLoading: false,
+                error: null,
+              });
             } else {
               set({ isLoading: false });
             }
@@ -453,7 +467,7 @@ export const useProductsStore = create<ProductsState>()(
               if (Date.now() - lastSyncTimestamp >= 15_000) {
                 state.syncWithServer(false);
               }
-            }, 50);
+            }, 300);
           }
         }
       },

@@ -4,7 +4,7 @@ import type { Product } from '@/types';
 import { products as seedProducts } from './catalog';
 import {
   fetchSupabaseCatalogSnapshot,
-  fetchSupabaseProducts,
+  fetchSupabaseProductByIdOrSlug,
   upsertSupabaseProduct,
   deleteSupabaseProduct,
   checkSupabaseHealth,
@@ -254,37 +254,53 @@ export function getServerProducts(cookieDeletedIds: string[] = []): Product[] {
 }
 
 // Server-side cache for live products to prevent spamming Supabase on every page navigation
+const LIVE_CACHE_TTL_MS = 15_000;
 let serverLiveProductsCache: {
   timestamp: number;
+  rawMap: Map<string, Product>;
   data: {
     products: Product[];
     source: 'supabase' | 'database';
     supabaseHealth: SupabaseHealth;
   };
 } | null = null;
+let inFlightLiveCatalogPromise: Promise<{
+  rawMap: Map<string, Product>;
+  products: Product[];
+  source: 'supabase' | 'database';
+  supabaseHealth: SupabaseHealth;
+}> | null = null;
 
 export function invalidateLiveProductsCache(): void {
   serverLiveProductsCache = null;
 }
 
+function getProductImageVersion(p: Product): string {
+  const ts = Date.parse(String(p.updated_at || p.created_at || ''));
+  if (Number.isFinite(ts) && ts > 0) return String(ts);
+  const firstLen = Array.isArray(p.images) && typeof p.images[0] === 'string' ? p.images[0].length : 0;
+  return String(firstLen || 1);
+}
+
 /**
- * Replaces large inline base64 data URLs with fast cacheable /api/product-image/[id]/[idx] URLs
+ * Replaces large inline base64 data URLs with fast cacheable /api/product-image/[id]/[idx]?v=... URLs
  * so SSR HTML and /api/products JSON stay tiny (~5KB instead of ~1MB) on mobile networks.
  */
 export function stripInlineImagePayloads(prods: Product[]): Product[] {
   return prods.map((p) => {
     const safeId = encodeURIComponent(p.id);
+    const version = getProductImageVersion(p);
     const rawImages = Array.isArray(p.images) ? p.images : [];
     const mappedImages = rawImages.map((img, idx) =>
       typeof img === 'string' && img.startsWith('data:')
-        ? `/api/product-image/${safeId}/${idx}`
+        ? `/api/product-image/${safeId}/${idx}?v=${version}`
         : img
     );
 
     const mapSingle = (url?: string) => {
       if (typeof url !== 'string' || !url.startsWith('data:')) return url;
       const idx = rawImages.indexOf(url);
-      return `/api/product-image/${safeId}/${idx >= 0 ? idx : 0}`;
+      return `/api/product-image/${safeId}/${idx >= 0 ? idx : 0}?v=${version}`;
     };
 
     return {
@@ -296,40 +312,91 @@ export function stripInlineImagePayloads(prods: Product[]): Product[] {
   });
 }
 
+async function fetchAndBuildBaseCatalog(): Promise<{
+  rawMap: Map<string, Product>;
+  products: Product[];
+  source: 'supabase' | 'database';
+  supabaseHealth: SupabaseHealth;
+}> {
+  if (
+    serverLiveProductsCache &&
+    Date.now() - serverLiveProductsCache.timestamp < LIVE_CACHE_TTL_MS
+  ) {
+    return {
+      rawMap: serverLiveProductsCache.rawMap,
+      products: serverLiveProductsCache.data.products,
+      source: serverLiveProductsCache.data.source,
+      supabaseHealth: serverLiveProductsCache.data.supabaseHealth,
+    };
+  }
+
+  if (inFlightLiveCatalogPromise) {
+    return inFlightLiveCatalogPromise;
+  }
+
+  inFlightLiveCatalogPromise = (async () => {
+    try {
+      const { products: supabaseProducts, health } = await fetchSupabaseCatalogSnapshot();
+      const localProducts = getServerProducts([]);
+      const productMap = new Map<string, Product>();
+      let source: 'supabase' | 'database' = 'database';
+
+      if (supabaseProducts && supabaseProducts.length > 0) {
+        // Put Supabase products FIRST so created_at DESC ordering stays deterministic across all lambdas
+        for (const p of supabaseProducts) {
+          if (p && p.id) productMap.set(p.id, normalizeProduct(p));
+        }
+        for (const p of localProducts) {
+          if (p && p.id && !productMap.has(p.id)) {
+            productMap.set(p.id, p);
+          }
+        }
+        source = 'supabase';
+      } else {
+        for (const p of localProducts) {
+          if (p && p.id) productMap.set(p.id, p);
+        }
+      }
+
+      const rawList = Array.from(productMap.values());
+      const rawMap = new Map<string, Product>();
+      for (const p of rawList) {
+        if (p.id) rawMap.set(p.id.toLowerCase(), p);
+        if (p.slug) rawMap.set(p.slug.toLowerCase(), p);
+      }
+
+      const result = {
+        rawMap,
+        products: rawList,
+        source,
+        supabaseHealth: health,
+      };
+
+      serverLiveProductsCache = {
+        timestamp: Date.now(),
+        rawMap,
+        data: {
+          products: rawList,
+          source,
+          supabaseHealth: health,
+        },
+      };
+
+      return result;
+    } finally {
+      inFlightLiveCatalogPromise = null;
+    }
+  })();
+
+  return inFlightLiveCatalogPromise;
+}
+
 export async function getLiveCatalogProducts(cookieDeletedIds: string[] = []): Promise<{
   products: Product[];
   source: 'supabase' | 'database';
   supabaseHealth: SupabaseHealth;
 }> {
-  const { products: supabaseProducts, health } = await fetchSupabaseCatalogSnapshot();
-
-  const localProducts = getServerProducts([]);
-  let baseResult: {
-    products: Product[];
-    source: 'supabase' | 'database';
-    supabaseHealth: SupabaseHealth;
-  };
-
-  if (supabaseProducts && supabaseProducts.length > 0) {
-    const productMap = new Map<string, Product>();
-    for (const p of localProducts) {
-      if (p && p.id) productMap.set(p.id, p);
-    }
-    for (const p of supabaseProducts) {
-      if (p && p.id) productMap.set(p.id, normalizeProduct(p));
-    }
-    baseResult = {
-      products: Array.from(productMap.values()),
-      source: 'supabase',
-      supabaseHealth: health,
-    };
-  } else {
-    baseResult = {
-      products: localProducts,
-      source: 'database',
-      supabaseHealth: health,
-    };
-  }
+  const baseResult = await fetchAndBuildBaseCatalog();
 
   // Filter against deleted IDs (persisted + memory + cookie)
   const persistedDeleted = loadPersistedDeletedIds();
@@ -366,26 +433,24 @@ export function getServerProduct(slug: string, cookieDeletedIds: string[] = []):
 }
 
 export async function getOrFetchServerProduct(slug: string, cookieDeletedIds: string[] = []): Promise<Product | undefined> {
+  const slugLower = slug.trim().toLowerCase();
+
+  // Check warm live cache first (0ms in-memory lookup)
+  if (serverLiveProductsCache) {
+    const cached = serverLiveProductsCache.rawMap.get(slugLower);
+    if (cached) return cached;
+  }
+
   const local = getServerProduct(slug, cookieDeletedIds);
   if (local) return local;
 
-  // Fallback: check Supabase directly if not yet in local disk cache
+  // Targeted single-row query instead of downloading the entire products table
   try {
-    const supabaseProducts = await fetchSupabaseProducts();
-    if (supabaseProducts && supabaseProducts.length > 0) {
-      const slugLower = slug.trim().toLowerCase();
-      const found = supabaseProducts.find(
-        (p) =>
-          p.slug === slug ||
-          p.id === slug ||
-          (p.slug || '').toLowerCase() === slugLower ||
-          (p.id || '').toLowerCase() === slugLower
-      );
-      if (found) {
-        const normalized = normalizeProduct(found);
-        addServerProduct(normalized); // Cache locally for instant subsequent loads
-        return normalized;
-      }
+    const found = await fetchSupabaseProductByIdOrSlug(slug);
+    if (found) {
+      const normalized = normalizeProduct(found);
+      addServerProduct(normalized); // Cache locally for instant subsequent loads
+      return normalized;
     }
   } catch {}
 

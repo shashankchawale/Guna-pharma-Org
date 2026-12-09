@@ -34,6 +34,8 @@ export function ProductGallery({
   const [isZoomOpen, setIsZoomOpen] = React.useState(false);
 
   const currentImage = validImages[activeIndex] || validImages[0] || null;
+  const isDirectImage = (url: string) =>
+    url.startsWith('/api/product-image/') || url.startsWith('data:');
 
   const handleNext = React.useCallback(() => {
     if (!validImages.length) return;
@@ -66,6 +68,7 @@ export function ProductGallery({
               src={currentImage}
               alt={`${productName} - photo ${activeIndex + 1}`}
               fill
+              unoptimized={isDirectImage(currentImage)}
               sizes="(max-width: 768px) 100vw, 50vw"
               className="object-contain p-2 sm:p-4 transition-transform duration-300 group-hover:scale-105 cursor-zoom-in"
               priority
@@ -160,6 +163,7 @@ export function ProductGallery({
                 src={img}
                 alt={`${productName} thumbnail ${idx + 1}`}
                 fill
+                unoptimized={isDirectImage(img)}
                 sizes="72px"
                 className="object-contain p-1"
                 referrerPolicy="no-referrer"
@@ -223,6 +227,7 @@ export function ProductGallery({
               src={currentImage}
               alt={productName}
               fill
+              unoptimized={isDirectImage(currentImage)}
               sizes="90vw"
               className="object-contain"
               priority

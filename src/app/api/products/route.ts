@@ -139,7 +139,7 @@ export async function PUT(req: NextRequest) {
       if (existing) {
         const resolveUrl = (url?: string) => {
           if (typeof url !== 'string' || !url.startsWith('/api/product-image/')) return url;
-          const parts = url.split('/');
+          const parts = url.split('?')[0].split('/');
           const idx = Number.parseInt(parts[parts.length - 1] || '0', 10) || 0;
           return existing.images?.[idx] || existing.thumbnail_url || existing.image_url || url;
         };

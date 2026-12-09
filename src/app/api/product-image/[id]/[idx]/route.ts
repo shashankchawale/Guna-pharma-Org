@@ -4,13 +4,14 @@ import { getOrFetchServerProduct } from '@/lib/server-catalog';
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string; idx: string }> }
 ) {
   try {
     const { id, idx } = await context.params;
     const decodedId = decodeURIComponent(id);
     const index = Math.max(0, Number.parseInt(idx, 10) || 0);
+    const hasVersion = new URL(req.url).searchParams.has('v');
 
     const product = await getOrFetchServerProduct(decodedId);
     if (!product) {
@@ -27,6 +28,10 @@ export async function GET(
       return new NextResponse('Image not found', { status: 404 });
     }
 
+    const cacheHeader = hasVersion
+      ? 'public, max-age=31536000, s-maxage=31536000, immutable'
+      : 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800';
+
     if (target.startsWith('data:')) {
       const match = target.match(/^data:([^;]+);base64,(.+)$/);
       if (!match) {
@@ -38,7 +43,8 @@ export async function GET(
         status: 200,
         headers: {
           'Content-Type': mimeType,
-          'Cache-Control': 'public, max-age=300, stale-while-revalidate=86400',
+          'Cache-Control': cacheHeader,
+          'CDN-Cache-Control': cacheHeader,
         },
       });
     }

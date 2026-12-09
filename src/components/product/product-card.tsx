@@ -11,15 +11,25 @@ import { useWishlistStore } from '@/store/wishlist';
 import { useFormatPrice } from '@/store/locale';
 import { useIsMounted } from '@/lib/utils';
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({
+  product,
+  priority = false,
+}: {
+  product: Product;
+  priority?: boolean;
+}) {
   const addItem = useCartStore((state) => state.addItem);
   const { toggleItem, isInWishlist } = useWishlistStore();
   const formatPrice = useFormatPrice();
   const mounted = useIsMounted();
   const isFav = mounted ? isInWishlist(product.id) : false;
-  const [imgError, setImgError] = React.useState(false);
+  const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
   const [justAdded, setJustAdded] = React.useState(false);
   const imageUrl = product.thumbnail_url || product.images?.[0];
+  const imgError = Boolean(imageUrl && failedUrl === imageUrl);
+  const isBypassOptimizer =
+    typeof imageUrl === 'string' &&
+    (imageUrl.startsWith('/api/product-image/') || imageUrl.startsWith('data:'));
 
   const handleToggleWishlist = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -78,9 +88,11 @@ export function ProductCard({ product }: { product: Product }) {
               src={imageUrl}
               alt={product.name}
               fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              priority={priority}
+              unoptimized={isBypassOptimizer}
+              sizes="(max-width: 640px) 46vw, (max-width: 1024px) 25vw, 220px"
               className="object-contain p-2 group-hover:scale-105 transition-transform duration-300"
-              onError={() => setImgError(true)}
+              onError={() => setFailedUrl(imageUrl || null)}
               referrerPolicy="no-referrer"
             />
           ) : (

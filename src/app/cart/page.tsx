@@ -401,6 +401,7 @@ export default function CartPage() {
                             src={imgUrl}
                             alt={item.product.name}
                             fill
+                            unoptimized={imgUrl.startsWith('/api/product-image/') || imgUrl.startsWith('data:')}
                             sizes="64px"
                             className="object-contain p-1.5"
                             referrerPolicy="no-referrer"

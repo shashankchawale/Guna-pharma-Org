@@ -3,6 +3,7 @@ import path from 'path';
 import type { Product } from '@/types';
 import { products as seedProducts } from './catalog';
 import {
+  fetchSupabaseCatalogSnapshot,
   fetchSupabaseProducts,
   upsertSupabaseProduct,
   deleteSupabaseProduct,
@@ -266,17 +267,41 @@ export function invalidateLiveProductsCache(): void {
   serverLiveProductsCache = null;
 }
 
+/**
+ * Replaces large inline base64 data URLs with fast cacheable /api/product-image/[id]/[idx] URLs
+ * so SSR HTML and /api/products JSON stay tiny (~5KB instead of ~1MB) on mobile networks.
+ */
+export function stripInlineImagePayloads(prods: Product[]): Product[] {
+  return prods.map((p) => {
+    const safeId = encodeURIComponent(p.id);
+    const rawImages = Array.isArray(p.images) ? p.images : [];
+    const mappedImages = rawImages.map((img, idx) =>
+      typeof img === 'string' && img.startsWith('data:')
+        ? `/api/product-image/${safeId}/${idx}`
+        : img
+    );
+
+    const mapSingle = (url?: string) => {
+      if (typeof url !== 'string' || !url.startsWith('data:')) return url;
+      const idx = rawImages.indexOf(url);
+      return `/api/product-image/${safeId}/${idx >= 0 ? idx : 0}`;
+    };
+
+    return {
+      ...p,
+      images: mappedImages,
+      thumbnail_url: mapSingle(p.thumbnail_url),
+      image_url: mapSingle(p.image_url),
+    };
+  });
+}
+
 export async function getLiveCatalogProducts(cookieDeletedIds: string[] = []): Promise<{
   products: Product[];
   source: 'supabase' | 'database';
   supabaseHealth: SupabaseHealth;
 }> {
-  const health = await checkSupabaseHealth();
-  let supabaseProducts: Product[] | null = null;
-
-  if (health.connected && health.tableExists) {
-    supabaseProducts = await fetchSupabaseProducts();
-  }
+  const { products: supabaseProducts, health } = await fetchSupabaseCatalogSnapshot();
 
   const localProducts = getServerProducts([]);
   let baseResult: {
@@ -322,7 +347,7 @@ export async function getLiveCatalogProducts(cookieDeletedIds: string[] = []): P
   });
 
   return {
-    products: filtered,
+    products: stripInlineImagePayloads(filtered),
     source: baseResult.source,
     supabaseHealth: baseResult.supabaseHealth,
   };

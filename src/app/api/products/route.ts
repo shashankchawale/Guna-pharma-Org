@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getLiveCatalogProducts,
+  getOrFetchServerProduct,
   getServerProducts,
   addServerProduct,
   updateServerProduct,
@@ -126,6 +127,30 @@ export async function PUT(req: NextRequest) {
     if (!product || !product.id) {
       return NextResponse.json({ error: 'Invalid product data: id is required' }, { status: 400 });
     }
+
+    // Resolve any /api/product-image/[id]/[idx] proxy URLs back to original stored image data
+    const needsResolve =
+      (Array.isArray(product.images) && product.images.some((u) => typeof u === 'string' && u.startsWith('/api/product-image/'))) ||
+      (typeof product.thumbnail_url === 'string' && product.thumbnail_url.startsWith('/api/product-image/')) ||
+      (typeof product.image_url === 'string' && product.image_url.startsWith('/api/product-image/'));
+
+    if (needsResolve) {
+      const existing = await getOrFetchServerProduct(product.id);
+      if (existing) {
+        const resolveUrl = (url?: string) => {
+          if (typeof url !== 'string' || !url.startsWith('/api/product-image/')) return url;
+          const parts = url.split('/');
+          const idx = Number.parseInt(parts[parts.length - 1] || '0', 10) || 0;
+          return existing.images?.[idx] || existing.thumbnail_url || existing.image_url || url;
+        };
+        if (Array.isArray(product.images)) {
+          product.images = product.images.map((u) => resolveUrl(u) || u);
+        }
+        product.thumbnail_url = resolveUrl(product.thumbnail_url);
+        product.image_url = resolveUrl(product.image_url);
+      }
+    }
+
     const updated = updateServerProduct(product);
     const supabaseRes = await upsertSupabaseProduct(updated);
 

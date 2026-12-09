@@ -193,6 +193,20 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'discount_leads' AND policyname = 'Allow read discount leads') THEN
     CREATE POLICY "Allow read discount leads" ON public.discount_leads FOR SELECT USING (true);
   END IF;
+END $$;
+
+-- 6. Public Storage Bucket for Product Photos (scales cleanly to 573+ products)
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('product-images', 'product-images', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'objects' AND schemaname = 'storage' AND policyname = 'Public read product images') THEN
+    CREATE POLICY "Public read product images" ON storage.objects FOR SELECT USING (bucket_id = 'product-images');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'objects' AND schemaname = 'storage' AND policyname = 'Allow upload product images') THEN
+    CREATE POLICY "Allow upload product images" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'product-images');
+  END IF;
 END $$;`;
 
 function generateNewProductId() {
@@ -362,6 +376,10 @@ export default function AdminDashboardPage() {
   const [deletingProduct, setDeletingProduct] = React.useState<Product | null>(null);
   const [isClearAllModalOpen, setIsClearAllModalOpen] = React.useState(false);
   const [isClearingAll, setIsClearingAll] = React.useState(false);
+  const [isBulkImportOpen, setIsBulkImportOpen] = React.useState(false);
+  const [bulkRows, setBulkRows] = React.useState<Array<Record<string, any>>>([]);
+  const [bulkError, setBulkError] = React.useState<string | null>(null);
+  const [isBulkImporting, setIsBulkImporting] = React.useState(false);
 
   // Toast feedback
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
@@ -540,12 +558,30 @@ export default function AdminDashboardPage() {
             if (ctx) {
               ctx.drawImage(img, 0, 0, width, height);
               const compressed = canvas.toDataURL('image/jpeg', 0.78);
-              setFormImages((prev) => {
-                const next = prev.includes(compressed) ? prev : [...prev, compressed];
-                setFormImageUrl(next[0] || compressed);
-                return next;
-              });
-              showToast(successMsg);
+              // Upload to Supabase Storage so Postgres stores only a lightweight URL
+              fetch('/api/upload-image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ dataUrl: compressed, fileName: 'medicine.jpg' }),
+              })
+                .then((r) => r.json())
+                .then((res) => {
+                  const finalUrl = res?.success && res?.url ? res.url : compressed;
+                  setFormImages((prev) => {
+                    const next = prev.includes(finalUrl) ? prev : [...prev, finalUrl];
+                    setFormImageUrl(next[0] || finalUrl);
+                    return next;
+                  });
+                  showToast(res?.success ? `${successMsg} (Cloud Storage)` : successMsg);
+                })
+                .catch(() => {
+                  setFormImages((prev) => {
+                    const next = prev.includes(compressed) ? prev : [...prev, compressed];
+                    setFormImageUrl(next[0] || compressed);
+                    return next;
+                  });
+                  showToast(successMsg);
+                });
             } else {
               setFormImages((prev) => {
                 const next = prev.includes(result) ? prev : [...prev, result];
@@ -1962,6 +1998,20 @@ export default function AdminDashboardPage() {
                   <span>Delete All ({productList.length})</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setBulkError(null);
+                  setBulkRows([]);
+                  setIsBulkImportOpen(true);
+                }}
+                className="h-10 px-3.5 rounded-xl border border-blue-200 bg-blue-50 text-xs font-bold text-primary hover:bg-blue-100 transition-colors flex items-center justify-center gap-1.5 shrink-0 shadow-2xs"
+                title="Import up to 1,000 medicines from a CSV file"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Bulk Import (CSV)</span>
+              </button>
 
               <button
                 type="button"
@@ -3861,6 +3911,225 @@ export default function AdminDashboardPage() {
                   <span>{isVerifyingSupabase ? 'Verifying...' : 'Verify Connection'}</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: BULK CSV IMPORT (For 573+ medicines) */}
+      {isBulkImportOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h2 className="text-base font-extrabold text-navy">Bulk Import Medicines (CSV)</h2>
+                <p className="text-[11px] text-gray-500">
+                  Upload a CSV spreadsheet to import hundreds of medicines directly into Supabase in batches.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBulkImportOpen(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-blue-50/70 border border-blue-200 p-3.5 text-xs">
+              <div className="text-blue-900">
+                <strong className="block">Required CSV Columns:</strong>
+                <span className="text-[11px] text-blue-800">
+                  <code>name</code>, <code>category_id</code>, <code>mrp</code>, <code>selling_price</code>, <code>stock_quantity</code>, <code>requires_prescription</code>, <code>manufacturer</code>, <code>image_url</code>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const csvContent =
+                    'name,category_id,manufacturer,mrp,selling_price,stock_quantity,requires_prescription,sku,composition,short_description,image_url\n' +
+                    '"Paracetamol 650mg Tablets","pain-killers","GUNA PHARMA",12.99,9.99,100,false,"GP-PARA-650","Paracetamol IP 650mg","Fast-acting fever & pain relief tablets","https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop&q=80"\n' +
+                    '"Azithromycin 500mg Tablets","antibiotics","GUNA PHARMA",24.99,19.99,60,true,"GP-AZI-500","Azithromycin IP 500mg","Broad-spectrum antibiotic course","https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop&q=80"\n';
+                  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'guna-pharma-bulk-template.csv';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-[11px] font-bold text-primary hover:bg-blue-100/50 cursor-pointer shrink-0"
+              >
+                Download Sample CSV
+              </button>
+            </div>
+
+            <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-slate-50/70 p-6 cursor-pointer hover:border-primary hover:bg-blue-50/30 transition-colors">
+              <Upload className="h-6 w-6 text-primary" />
+              <span className="text-xs font-bold text-navy">Choose CSV File (.csv)</span>
+              <span className="text-[11px] text-gray-400">Supports 573+ products with quoted fields &amp; image URLs</span>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setBulkError(null);
+                  const reader = new FileReader();
+                  reader.onload = (ev) => {
+                    const text = String(ev.target?.result || '');
+                    const parseCsvLine = (line: string) => {
+                      const result: string[] = [];
+                      let cur = '';
+                      let inQuotes = false;
+                      for (let i = 0; i < line.length; i++) {
+                        const ch = line[i];
+                        if (ch === '"') {
+                          if (inQuotes && line[i + 1] === '"') {
+                            cur += '"';
+                            i++;
+                          } else {
+                            inQuotes = !inQuotes;
+                          }
+                        } else if (ch === ',' && !inQuotes) {
+                          result.push(cur.trim());
+                          cur = '';
+                        } else {
+                          cur += ch;
+                        }
+                      }
+                      result.push(cur.trim());
+                      return result;
+                    };
+
+                    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+                    if (lines.length < 2) {
+                      setBulkError('CSV file must have a header row and at least 1 product row.');
+                      setBulkRows([]);
+                      return;
+                    }
+                    const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, '_'));
+                    const parsed: Array<Record<string, any>> = [];
+                    for (let i = 1; i < lines.length; i++) {
+                      const vals = parseCsvLine(lines[i]);
+                      const row: Record<string, any> = {};
+                      headers.forEach((h, idx) => {
+                        row[h] = vals[idx] ?? '';
+                      });
+                      if (row.name && String(row.name).trim()) {
+                        const rxRaw = String(row.requires_prescription || '').toLowerCase();
+                        parsed.push({
+                          name: String(row.name).trim(),
+                          category_id: row.category_id || row.category || 'medicines',
+                          manufacturer: row.manufacturer || row.brand || 'GUNA PHARMA',
+                          mrp: Number(row.mrp) || Number(row.selling_price) || 29.99,
+                          selling_price: Number(row.selling_price) || Number(row.price) || Number(row.mrp) || 24.99,
+                          stock_quantity: row.stock_quantity !== '' ? Number(row.stock_quantity) : 50,
+                          requires_prescription: rxRaw === 'true' || rxRaw === '1' || rxRaw === 'yes',
+                          sku: row.sku || '',
+                          composition: row.composition || '',
+                          short_description: row.short_description || '',
+                          description: row.description || row.short_description || '',
+                          image_url: row.image_url || row.thumbnail_url || '',
+                          tags: row.tags
+                            ? String(row.tags).split('|').map((t) => t.trim()).filter(Boolean)
+                            : undefined,
+                        });
+                      }
+                    }
+                    if (parsed.length === 0) {
+                      setBulkError('No valid product rows found with a "name" column.');
+                    }
+                    setBulkRows(parsed);
+                  };
+                  reader.readAsText(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+
+            {bulkError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                {bulkError}
+              </div>
+            )}
+
+            {bulkRows.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-emerald-700">
+                  Ready to import {bulkRows.length} medicines into Supabase (showing first 5):
+                </p>
+                <div className="rounded-2xl border border-border overflow-hidden">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-slate-50 border-b border-border text-gray-500 font-bold">
+                      <tr>
+                        <th className="px-3 py-2">Name</th>
+                        <th className="px-3 py-2">Category</th>
+                        <th className="px-3 py-2">Price</th>
+                        <th className="px-3 py-2">Stock</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                      {bulkRows.slice(0, 5).map((r, idx) => (
+                        <tr key={idx}>
+                          <td className="px-3 py-2 font-bold text-navy">{r.name}</td>
+                          <td className="px-3 py-2 text-gray-600">{r.category_id}</td>
+                          <td className="px-3 py-2 font-semibold text-navy">{formatPrice(r.selling_price)}</td>
+                          <td className="px-3 py-2 text-gray-600">{r.stock_quantity}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsBulkImportOpen(false)}
+                className="px-4 py-2 rounded-xl border border-border text-xs font-bold text-gray-600 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={bulkRows.length === 0 || isBulkImporting}
+                onClick={async () => {
+                  if (bulkRows.length === 0) return;
+                  setIsBulkImporting(true);
+                  setBulkError(null);
+                  try {
+                    const res = await fetch('/api/products/bulk', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ products: bulkRows }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                      setBulkError(data.error || 'Bulk import failed');
+                      return;
+                    }
+                    await syncWithServer(true);
+                    await checkSupabaseStatus();
+                    setIsBulkImportOpen(false);
+                    setBulkRows([]);
+                    showToast(
+                      data.supabaseSynced
+                        ? `Imported ${data.importedCount} medicines to Supabase!`
+                        : `Imported ${data.importedCount} locally (Supabase note: ${data.supabaseError || 'check table'})`
+                    );
+                  } catch (err: unknown) {
+                    setBulkError(err instanceof Error ? err.message : 'Network error during import');
+                  } finally {
+                    setIsBulkImporting(false);
+                  }
+                }}
+                className="px-5 py-2 rounded-xl bg-primary text-xs font-bold text-white hover:bg-primary-hover shadow-soft disabled:opacity-50 cursor-pointer"
+              >
+                {isBulkImporting ? 'Importing to Supabase...' : `Import ${bulkRows.length} Medicines`}
+              </button>
             </div>
           </div>
         </div>

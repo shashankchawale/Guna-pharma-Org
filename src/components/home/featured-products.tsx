@@ -12,14 +12,18 @@ interface FeaturedProductsProps {
 }
 
 export function FeaturedProducts({ initialProducts = [] }: FeaturedProductsProps) {
-  const { products, deletedProductIds, isHydrated, syncWithServer } = useProductsStore();
+  const { products, deletedProductIds, isHydrated, seedFromServer, syncWithServer } = useProductsStore();
   const mounted = useIsMounted();
 
   React.useEffect(() => {
-    syncWithServer();
+    if (initialProducts.length > 0) {
+      seedFromServer(initialProducts);
+    } else {
+      syncWithServer();
+    }
 
     const handleRefresh = () => {
-      syncWithServer();
+      syncWithServer(true);
     };
 
     window.addEventListener('storage', handleRefresh);
@@ -28,7 +32,7 @@ export function FeaturedProducts({ initialProducts = [] }: FeaturedProductsProps
       window.removeEventListener('storage', handleRefresh);
       window.removeEventListener('guna-product-deleted', handleRefresh);
     };
-  }, [syncWithServer]);
+  }, [initialProducts, seedFromServer, syncWithServer]);
 
   // Determine active products list:
   // Render up to 12 featured products, prioritizing user-added products

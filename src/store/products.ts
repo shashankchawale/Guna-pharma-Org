@@ -68,6 +68,7 @@ interface ProductsState {
 
   // Actions
   setProducts: (products: Product[]) => void;
+  seedFromServer: (products: Product[]) => void;
   addProduct: (product: Product) => Promise<{ supabaseSynced?: boolean; supabaseError?: string } | void>;
   updateProduct: (product: Product) => Promise<{ supabaseSynced?: boolean; supabaseError?: string } | void>;
   deleteProduct: (id: string) => Promise<{ supabaseDeleted?: boolean } | void>;
@@ -128,6 +129,22 @@ export const useProductsStore = create<ProductsState>()(
       source: 'database',
 
       setProducts: (products) => set({ products }),
+
+      seedFromServer: (serverProducts) => {
+        if (!Array.isArray(serverProducts) || serverProducts.length === 0) return;
+        const deletedIds = get().deletedProductIds || [];
+        const deletedSet = new Set(
+          deletedIds.map((id) => (id || '').trim().toLowerCase()).filter(Boolean)
+        );
+        const active = serverProducts.filter((p) => {
+          if (!p) return false;
+          const pIdLower = (p.id || '').toLowerCase();
+          const pSlugLower = (p.slug || '').toLowerCase();
+          return !deletedSet.has(pIdLower) && !deletedSet.has(pSlugLower);
+        });
+        lastSyncTimestamp = Date.now();
+        set({ products: active, source: 'supabase', isLoading: false, error: null });
+      },
 
       setIsHydrated: (isHydrated) => set({ isHydrated }),
 
@@ -430,9 +447,13 @@ export const useProductsStore = create<ProductsState>()(
         }
         if (state) {
           state.setIsHydrated(true);
-          // Only perform live sync with server in browser upon hydration
+          // Defer live sync slightly so SSR-seeded pages (like HomePage) don't double-fetch
           if (typeof window !== 'undefined') {
-            state.syncWithServer(true);
+            setTimeout(() => {
+              if (Date.now() - lastSyncTimestamp >= 15_000) {
+                state.syncWithServer(false);
+              }
+            }, 50);
           }
         }
       },

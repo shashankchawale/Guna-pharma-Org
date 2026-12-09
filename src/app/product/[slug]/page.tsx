@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { AlertTriangle, Check, ChevronRight, ShieldCheck, Star, Truck } from 'lucide-react';
-import { getLiveCatalogProducts, getOrFetchServerProduct, getServerProducts } from '@/lib/server-catalog';
+import { getLiveCatalogProducts, getOrFetchServerProduct, getServerProducts, stripInlineImagePayloads } from '@/lib/server-catalog';
 import { ProductCard } from '@/components/product/product-card';
 import { ProductPrice } from '@/components/product/product-price';
 import { ProductReviews } from '@/components/product/product-reviews';
@@ -93,8 +93,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const decodedSlug = decodeURIComponent(slug);
 
-  const product = await getOrFetchServerProduct(decodedSlug);
-  if (!product) notFound();
+  const rawProduct = await getOrFetchServerProduct(decodedSlug);
+  if (!rawProduct) notFound();
+  const product = stripInlineImagePayloads([rawProduct])[0];
 
   const baseUrl = getAppBaseUrl();
   const { products: all } = await getLiveCatalogProducts();

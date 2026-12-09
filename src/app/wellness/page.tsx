@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight, Search, X } from 'lucide-react';
 import { useProductsStore } from '@/store/products';
 import { ProductCard } from '@/components/product/product-card';
+import { Pagination } from '@/components/common/pagination';
 
 function WellnessContent() {
   const router = useRouter();
@@ -14,6 +15,13 @@ function WellnessContent() {
   const rawSearch = searchParams.get('search') ?? '';
   const [userQuery, setUserQuery] = React.useState<string | null>(null);
   const searchInput = userQuery !== null ? userQuery : rawSearch;
+  const [pageState, setPageState] = React.useState<{ key: string; page: number }>({
+    key: '',
+    page: 1,
+  });
+  const currentPage = pageState.key === rawSearch ? pageState.page : 1;
+  const setCurrentPage = (page: number) => setPageState({ key: rawSearch, page });
+  const PAGE_SIZE = 24;
 
   const { products, syncWithServer } = useProductsStore();
 
@@ -157,11 +165,21 @@ function WellnessContent() {
 
       {/* Product Grid */}
       {wellnessProducts.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {wellnessProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {wellnessProducts
+              .slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+              .map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={wellnessProducts.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setCurrentPage}
+          />
+        </>
       ) : (
         <div className="rounded-3xl border border-dashed border-border bg-white p-12 text-center">
           <h3 className="font-bold text-navy text-lg">No wellness products found</h3>

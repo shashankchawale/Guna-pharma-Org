@@ -12,6 +12,7 @@ import {
   matchesMedicineCategory,
 } from '@/lib/medicine-categories';
 import { ProductCard } from '@/components/product/product-card';
+import { Pagination } from '@/components/common/pagination';
 import type { Product } from '@/types';
 
 const subcategories = [
@@ -28,6 +29,14 @@ function MedicinesContent() {
   const searchParams = useSearchParams();
   const currentFilter = searchParams.get('filter') || 'all';
   const searchQuery = searchParams.get('search')?.toLowerCase() || '';
+  const [pageState, setPageState] = React.useState<{ key: string; page: number }>({
+    key: '',
+    page: 1,
+  });
+  const filterKey = `${currentFilter}::${searchQuery}`;
+  const currentPage = pageState.key === filterKey ? pageState.page : 1;
+  const setCurrentPage = (page: number) => setPageState({ key: filterKey, page });
+  const PAGE_SIZE = 24;
 
   const { products, syncWithServer } = useProductsStore();
 
@@ -217,11 +226,21 @@ function MedicinesContent() {
 
       {/* Product Grid */}
       {medicineProducts.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {medicineProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {medicineProducts
+              .slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+              .map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={medicineProducts.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setCurrentPage}
+          />
+        </>
       ) : (
         <div className="rounded-3xl border border-dashed border-border bg-white p-12 text-center">
           <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-blue-50 text-2xl text-primary mb-3">

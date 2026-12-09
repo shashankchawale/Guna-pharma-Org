@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useProductsStore } from '@/store/products';
 import { ProductCard } from '@/components/product/product-card';
+import { Pagination } from '@/components/common/pagination';
 import { getAppBaseUrl, buildCollectionPageSchema, buildBreadcrumbSchema } from '@/lib/seo';
 import {
   MEDICINE_CATEGORIES,
@@ -220,6 +221,14 @@ function CatalogContent() {
   const [sortOption, setSortOption] = React.useState('relevant');
   const [userQuery, setUserQuery] = React.useState<string | null>(null);
   const searchInput = userQuery !== null ? userQuery : rawSearch;
+  const [pageState, setPageState] = React.useState<{ key: string; page: number }>({
+    key: '',
+    page: 1,
+  });
+  const filterKey = `${rawSearch}::${selectedCategory}::${sortOption}`;
+  const currentPage = pageState.key === filterKey ? pageState.page : 1;
+  const setCurrentPage = (page: number) => setPageState({ key: filterKey, page });
+  const PAGE_SIZE = 24;
 
   // Carousel scroll ref & state (Flipkart-style navigation)
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
@@ -644,11 +653,21 @@ function CatalogContent() {
           ))}
         </div>
       ) : filtered.length ? (
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {filtered.map((product) => (
-            <ProductCard key={product.id || product.slug} product={product} />
-          ))}
-        </div>
+        <>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {filtered
+              .slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+              .map((product) => (
+                <ProductCard key={product.id || product.slug} product={product} />
+              ))}
+          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={filtered.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setCurrentPage}
+          />
+        </>
       ) : (
         <div className="mt-10 rounded-3xl border border-dashed border-border bg-white p-10 sm:p-14 text-center shadow-xs">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-2xl text-primary mb-3">

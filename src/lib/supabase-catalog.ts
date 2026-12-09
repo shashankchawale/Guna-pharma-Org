@@ -65,6 +65,121 @@ export async function checkSupabaseHealth(): Promise<SupabaseHealth> {
   }
 }
 
+export async function fetchSupabaseCatalogSnapshot(): Promise<{
+  products: Product[] | null;
+  health: SupabaseHealth;
+}> {
+  try {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      const isMissingTable =
+        error.code === 'PGRST205' ||
+        error.message?.includes('not find the table') ||
+        error.message?.includes('does not exist');
+
+      return {
+        products: null,
+        health: {
+          connected: true,
+          tableExists: !isMissingTable,
+          productCount: 0,
+          url: SUPABASE_URL,
+          error: error.message,
+        },
+      };
+    }
+
+    const mapped = (data || []).map((row: any): Product => {
+      const mrp = Number(row.mrp || row.price || 0);
+      const sellingPrice = Number(row.selling_price || row.price || mrp);
+      const calculatedDiscount =
+        mrp > 0 && sellingPrice < mrp
+          ? Math.round(((mrp - sellingPrice) / mrp) * 100)
+          : Number(row.discount_percent || row.discount || 0);
+
+      const imageUrl =
+        row.image_url ||
+        row.thumbnail_url ||
+        (Array.isArray(row.images) && row.images[0]) ||
+        'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop&q=80';
+
+      const isAvailable =
+        row.is_available !== undefined
+          ? Boolean(row.is_available)
+          : row.is_active !== undefined
+          ? Boolean(row.is_active)
+          : Number(row.stock_quantity ?? 0) > 0;
+
+      return {
+        id: String(row.id),
+        name: String(row.name || 'Unnamed Product'),
+        slug: String(row.slug || row.id || `product-${row.name}`),
+        category_id: String(row.category_id || row.category || 'medicines'),
+        category: String(row.category || row.category_id || 'medicines'),
+        brand_id: String(row.brand_id || 'guna-pharma'),
+        mrp,
+        selling_price: sellingPrice,
+        price: sellingPrice,
+        discount_percent: calculatedDiscount,
+        discount: calculatedDiscount,
+        stock_quantity: Number(row.stock_quantity ?? 0),
+        low_stock_threshold: Number(row.low_stock_threshold ?? 10),
+        sku: String(row.sku || `GP-${row.id}`),
+        images: Array.isArray(row.images) && row.images.length ? row.images : [imageUrl],
+        thumbnail_url: imageUrl,
+        image_url: imageUrl,
+        requires_prescription: Boolean(row.requires_prescription),
+        prescription_notes: row.prescription_notes || '',
+        composition: row.composition || '',
+        usage_instructions: row.usage_instructions || '',
+        warnings: row.warnings || '',
+        storage_instructions: row.storage_instructions || '',
+        manufacturer: row.manufacturer || 'GUNA PHARMA',
+        country_of_origin: row.country_of_origin || 'India',
+        is_active: Boolean(row.is_active ?? true),
+        is_available: isAvailable,
+        is_featured: Boolean(row.is_featured ?? false),
+        rating_average: Number(row.rating_average ?? 4.7),
+        rating_count: Number(row.rating_count ?? 15),
+        view_count: Number(row.view_count ?? 100),
+        sold_count: Number(row.sold_count ?? 20),
+        tags: Array.isArray(row.tags) ? row.tags : [],
+        short_description: row.short_description || row.description || '',
+        description: row.description || row.short_description || '',
+        created_at: row.created_at || new Date().toISOString(),
+        updated_at: row.updated_at || new Date().toISOString(),
+      };
+    });
+
+    return {
+      products: mapped,
+      health: {
+        connected: true,
+        tableExists: true,
+        productCount: mapped.length,
+        url: SUPABASE_URL,
+      },
+    };
+  } catch (err: any) {
+    console.warn('Error querying Supabase products snapshot:', err);
+    return {
+      products: null,
+      health: {
+        connected: false,
+        tableExists: false,
+        productCount: 0,
+        url: SUPABASE_URL,
+        error: err?.message || 'Failed to connect to Supabase',
+      },
+    };
+  }
+}
+
 export async function fetchSupabaseProducts(): Promise<Product[] | null> {
   try {
     const supabase = getSupabaseClient();
@@ -292,12 +407,18 @@ export async function syncAllProductsToSupabase(products: Product[]): Promise<{
       updated_at: new Date().toISOString(),
     }));
 
-    const { error } = await supabase.from('products').upsert(rows, { onConflict: 'id' });
-    if (error) {
-      console.warn('Could not sync products to Supabase:', error);
-      return { success: false, syncedCount: 0, error: error.message };
+    const CHUNK_SIZE = 100;
+    let totalSynced = 0;
+    for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+      const batch = rows.slice(i, i + CHUNK_SIZE);
+      const { error } = await supabase.from('products').upsert(batch, { onConflict: 'id' });
+      if (error) {
+        console.warn('Could not sync product batch to Supabase:', error);
+        return { success: false, syncedCount: totalSynced, error: error.message };
+      }
+      totalSynced += batch.length;
     }
-    return { success: true, syncedCount: rows.length };
+    return { success: true, syncedCount: totalSynced };
   } catch (err: any) {
     console.warn('Supabase sync exception:', err);
     return { success: false, syncedCount: 0, error: err?.message || 'Sync failed' };
